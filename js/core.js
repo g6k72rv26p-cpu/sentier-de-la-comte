@@ -26,4 +26,4 @@ export function commit(mutate, opts = {}) {
 // Sauvegarde sans recalcul ni rendu (frappe dans le Livre Rouge)
 export const saveQuiet = () => save(app.state);
 export function replaceState(s) { app.state = s; save(s); app.D = compute(s); app.renderFn?.(); }
-export const go = (tab) => { app.tab = tab; history.replaceState(null, '', '#' + tab); app.renderFn?.(true); scrollTo({ top: 0 }); };
+export const go = (tab) => { app.D = compute(app.state); app.tab = tab; history.replaceState(null, '', '#' + tab); app.renderFn?.(true); scrollTo({ top: 0 }); };

@@ -366,3 +366,20 @@ details summary { cursor: pointer; color: var(--ink-soft); }
   .tabbar button { min-height: 40px; grid-auto-flow: column; gap: 6px; align-items: center; justify-content: center; }
   .cahier .hint { display: none; }
 }
+
+/* Livre Rouge */
+.livre { background: linear-gradient(180deg, #fbf3dd, #f3e4c0); }
+.livre .datepick { width: auto; min-height: 42px; font-family: 'Cinzel', serif; font-weight: 700; font-size: 16px; text-align: center; background: transparent; border-color: transparent; }
+.page { position: relative; margin: 8px 0 6px; padding: 14px 14px 10px 26px; border-radius: 6px 12px 12px 6px; background:
+  linear-gradient(90deg, transparent 18px, rgba(138,43,31,.35) 18px 19px, transparent 19px),
+  repeating-linear-gradient(180deg, transparent 0 29px, rgba(107,85,58,.16) 29px 30px), #fffaf0;
+  box-shadow: inset 0 0 0 1px var(--edge), -4px 0 0 #8a2b1f, -6px 0 0 #6e2018, 0 4px 12px rgba(80,50,15,.15); }
+.page-date { font-family: 'Cinzel', serif; font-weight: 700; color: var(--wax); margin-bottom: 6px; text-transform: capitalize; }
+.page textarea { width: 100%; min-height: 300px; border: 0; background: transparent; resize: vertical; font-size: 19px; line-height: 30px; padding: 0; outline: none; -webkit-user-select: text; user-select: text; }
+.prompts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.prompts .chip { border: 0; font-size: 14px; }
+.history { list-style: none; padding: 0; margin: 0; }
+.history .month { font-family: 'Cinzel', serif; font-size: 14px; margin: 12px 0 4px; color: var(--ink-soft); }
+.hist { display: grid; gap: 2px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px dashed rgba(107,85,58,.3); padding: 8px 2px; }
+.hist span { font-size: 15px; color: var(--ink-soft); font-style: italic; }
+.history li.cur .hist b { color: var(--wax); }
