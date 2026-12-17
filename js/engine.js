@@ -341,6 +341,11 @@ export function compute(state, today = dayKey()) {
     return [s.id, { ...sk, need, ready: sk.xp >= need && gateNow < RULES.gateDays, todayXp: days[today]?.bySkill[s.id] || 0 }];
   }));
 
+  // ---- Barre d'XP globale : le prochain niveau global viendra de la compétence la plus proche de monter
+  const near = SKILLS.map((k) => ({ id: k.id, ...skillView[k.id] })).filter((k) => k.level < RULES.maxSkillLevel)
+    .sort((a, b) => b.xp / b.need - a.xp / a.need || a.need - b.need)[0];
+  const globalNext = near ? { skill: near.id, xp: near.xp, need: near.need, ready: near.ready } : null;
+
   // ---- Livre Rouge : souvenir d'il y a un mois ----
   let memory = null;
   if (state.memorySeen !== monthKey(today)) {
@@ -368,7 +373,7 @@ export function compute(state, today = dayKey()) {
 
   return {
     today, start, days, granted, validated, levelUps, cumulative, totalXp,
-    skills: skillView, globalLevel, legacyBonus, rankIdx, rank: RANKS[rankIdx], gear,
+    skills: skillView, globalLevel, globalNext, legacyBonus, rankIdx, rank: RANKS[rankIdx], gear,
     streak: { current, best, inn, innDays, breaks, todayValid },
     gate: { count: gateNow, need: RULES.gateDays, ok: gateNow >= RULES.gateDays },
     quests, weekly, weekCur: weekly.at(-1), weeksFull, chapters, chapterIdx,

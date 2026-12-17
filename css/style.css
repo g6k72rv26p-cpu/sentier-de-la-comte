@@ -385,3 +385,12 @@ details summary { cursor: pointer; color: var(--ink-soft); }
 .history li.cur .hist b { color: var(--wax); }
 
 .toast.update { pointer-events: auto; animation: none; border: 1px solid var(--gold); font: inherit; font-size: 16px; }
+
+/* ---------- v3 : XP affichée ---------- */
+.xpline { font-size: 13px; color: var(--ink-soft); margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
+.xpline b { color: var(--ink); font-size: 14px; }
+.global-xp { margin-top: 4px; }
+.global-xp.compact .xpline { margin: 0 0 3px; }
+.hero-stage + .rank + .global-xp { margin: 6px 4px 0; }
+.tile .xpline { font-size: 12px; margin: 0 0 3px; }
+.tile .xpline b { font-size: 12px; }

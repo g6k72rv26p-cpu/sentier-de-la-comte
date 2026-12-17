@@ -238,3 +238,13 @@ test('reprise douce après 3 jours ratés', () => {
   log(s, addDays(D0, 4), 'mini_case');
   assert.equal(compute(s, addDays(D0, 4)).gentle, false);
 });
+
+// ================================================================ v3
+test('v3 · barre globale : XP actuelle / XP nécessaire vers le prochain niveau', () => {
+  const s = fresh();
+  log(s, D0, 'maison'); log(s, D0, 'zerosucre'); log(s, D0, 'gainage');
+  const d = compute(s, D0);
+  assert.equal(d.globalNext.skill, 'festin');
+  assert.equal(d.globalNext.xp, 20);
+  assert.equal(d.globalNext.need, xpForLevel(1));
+});

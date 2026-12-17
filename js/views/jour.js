@@ -5,7 +5,8 @@ import { addDays, ACT, ALL_ACTS, activityStatus, uid, stepsXp } from '../engine.
 import { applySteps } from '../integrations.js';
 import { app, commit, go } from '../core.js';
 import { avatarSvg } from '../avatar.js';
-import { $, esc, pick, euro, num, bar, DAYS, dateOf, fmtDay, openSheet, closeSheet, toast } from '../ui.js';
+import { globalXp } from './heros.js';
+import { $, esc, pick, euro, num, bar, xpLine, DAYS, dateOf, fmtDay, openSheet, closeSheet, toast } from '../ui.js';
 import * as sfx from '../sfx.js';
 
 const S = () => app.state;
@@ -81,6 +82,7 @@ function fullView() {
       <span class="lv">Niv. ${k.level}</span>
       <div class="ic">${sk.icon}</div>
       <div class="nm">${sk.name}</div>
+      ${xpLine(k.xp, k.need)}
       ${bar('t-' + sk.id, k.xp, k.need, sk.color, 'thin')}
       <div class="sub">${capped ? 'Plafond du jour ✓' : `Aujourd’hui ${k.todayXp}/${RULES.skillDailyCap}`}</div>
     </button>`;
@@ -95,7 +97,7 @@ function fullView() {
       <div class="av">${avatarSvg(d)}</div>
       <div class="info">
         <div class="rank">${d.rank.name}</div>
-        <div class="muted small">Niveau global ${d.globalLevel}</div>
+        ${globalXp(d, true)}
         <div class="chips">
           <span class="chip ${st.current ? 'good' : ''}">🔥 Série ${st.current} j</span>
           <span class="chip" title="Nuits à l’auberge">🛏️ ${st.inn} nuit${st.inn > 1 ? 's' : ''}</span>
@@ -191,7 +193,7 @@ function openSkill(id) {
   }).join('');
   openSheet(`
     <h2>${sk.icon} ${sk.name} <small class="muted" style="font-size:15px">Niv. ${k.level}</small></h2>
-    <div class="small muted">${k.xp}/${k.need} XP · aujourd’hui ${k.todayXp}/${RULES.skillDailyCap}${k.ready ? ' · <b>prête à monter</b> dès 5 jours réguliers sur 7' : ''}</div>
+    ${xpLine(k.xp, k.need)}<div class="small muted">aujourd’hui ${k.todayXp}/${RULES.skillDailyCap}${k.ready ? ' · <b>prête à monter</b> dès 5 jours réguliers sur 7' : ''}</div>
     <div class="acts">${extra}${items}</div>`);
 }
 

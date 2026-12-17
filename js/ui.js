@@ -14,6 +14,9 @@ export const fmtLong = (k) => dateOf(k).toLocaleDateString('fr-FR', { weekday: '
 export const fmtMonth = (k) => { const s = dateOf(k.length === 7 ? k + '-01' : k).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); return s[0].toUpperCase() + s.slice(1); };
 export const fmtDur = (min) => (min == null ? '' : `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`);
 
+// « 340 / 500 XP », affiché entre le titre et sa barre
+export const xpLine = (xp, need, extra = '') => `<div class="xpline"><b>${num(xp)}</b> / ${num(need)} XP${extra}</div>`;
+
 const prevBars = new Map();
 export function bar(key, value, max, color, cls = '') {
   const w = pct(value, max);

@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 
 const URL = process.argv[2] || 'http://localhost:8765/';
 const OUT = process.argv[3] || '.';
-const ONLY = (process.argv[4] || '12,3,4,567').split(',');
+const ONLY = (process.argv[4] || '12,3,4,567,v3-1,v3-245,v3-3,v3-6,v3-789').split(',');
 const errors = [];
 let ok = 0;
 const check = (cond, msg) => { if (!cond) { errors.push(msg); console.log('✗', msg); } else { ok++; console.log('✓', msg); } };
@@ -262,6 +262,24 @@ if (ONLY.includes('567')) {
   await page.click('.tiny-box'); await settle();
   d = await D();
   check(d.validToday && !d.gentle, 'la case valide le jour et rouvre l’accueil complet');
+}
+
+// ================================================================ v3 · ÉTAPE 1 (XP affichée)
+if (ONLY.includes('v3-1')) {
+  console.log('\n— v3 étape 1 : XP actuelle / XP nécessaire');
+  await fresh('jour');
+  await page.click('[data-skill="festin"]'); await page.click('[data-act="maison"]'); await settle();
+  const d = await D();
+  check(await page.locator('.tile[data-skill="festin"] .xpline', { hasText: `${d.skills.festin.xp} / ${d.skills.festin.need} XP` }).count() === 1, `tuile : « ${d.skills.festin.xp} / ${d.skills.festin.need} XP »`);
+  check(await page.locator('.herostrip .xpline').count() === 1, 'en-tête du Jour : XP vers le prochain niveau global');
+  await page.click('[data-tab="heros"]'); await settle();
+  const order = await page.evaluate(() => { const c = document.querySelector('.hero-stage').parentElement; const r = c.querySelector('.rank'), x = c.querySelector('.global-xp .xpline'), b = c.querySelector('.global-xp .bar'); return r.compareDocumentPosition(x) & 4 && x.compareDocumentPosition(b) & 4; });
+  check(!!order, 'Mon héros : titre, puis « x / y XP », puis barre');
+  check(await page.locator('.hero-stage ~ .global-xp .xpline', { hasText: /^\d+ \/ \d+ XP$/ }).count() === 1, 'format « 10 / 60 XP »');
+  check(await page.locator('.skill-row .xpline').count() === 6, 'chaque compétence affiche son « x / y XP »');
+  const rowOrder = await page.evaluate(() => [...document.querySelectorAll('.skill-row')].every((r) => r.querySelector('.xpline').compareDocumentPosition(r.querySelector('.bar')) & 4));
+  check(rowOrder, 'compétences : XP entre le titre et la barre');
+  await shot('v3-1-heros');
 }
 
 await browser.close();

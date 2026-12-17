@@ -3,7 +3,7 @@ import { RULES, SKILLS, SKILL, QUESTS, RANKS, GEAR } from '../data.js';
 import { addDays } from '../engine.js';
 import { app } from '../core.js';
 import { avatarSvg } from '../avatar.js';
-import { esc, euro, bar, DAYS, dateOf, fmtDay } from '../ui.js';
+import { esc, euro, bar, xpLine, DAYS, dateOf, fmtDay } from '../ui.js';
 
 let chartSel = null;
 
@@ -13,8 +13,8 @@ export function view() {
   const rows = SKILLS.map((sk) => {
     const k = D.skills[sk.id];
     return `<div class="skill-row"><div class="top"><span>${sk.icon}</span><b>${sk.name}</b><span class="chip">Niv. ${k.level}</span></div>
-      ${bar('h-' + sk.id, k.xp, k.need, sk.color)}
-      <div class="small muted" style="margin-top:3px">${k.xp}/${k.need} XP${k.ready ? ` · <b>prête</b> : encore ${RULES.gateDays - D.gate.count} jour(s) régulier(s)` : ''}</div></div>`;
+      ${xpLine(k.xp, k.need, k.ready ? ` <span class="muted">· <b>prête</b> : encore ${RULES.gateDays - D.gate.count} jour(s) régulier(s)</span>` : '')}
+      ${bar('h-' + sk.id, k.xp, k.need, sk.color)}</div>`;
   }).join('');
   const gear = GEAR.map((g) => {
     const have = D.gear.includes(g.id);
@@ -27,7 +27,8 @@ export function view() {
   <section class="card center">
     <div class="hero-stage">${avatarSvg(D, { big: true })}</div>
     <div class="rank" style="font-size:24px">${D.rank.name}</div>
-    <div class="muted">Niveau global ${D.globalLevel} · ${D.totalXp} XP au total</div>
+    ${globalXp(D)}
+    <div class="small muted" style="margin-top:6px">${D.totalXp} XP gagnés depuis le départ</div>
     ${next ? `<div style="margin:10px 4px 0">${bar('rank', D.globalLevel - D.rank.min, next.min - D.rank.min, '#7a5410', 'thin')}</div>
       <div class="small muted" style="margin-top:4px">Prochain rang : ${next.name} au niveau ${next.min}</div>` : '<p>Rang maximal atteint. La Comté chante ton nom.</p>'}
     <div class="chips" style="justify-content:center;margin-top:10px">
@@ -49,6 +50,19 @@ export function view() {
     <div class="gear">${gear}</div>
   </section>
   ${ups ? `<section class="card"><h2>Derniers exploits</h2><ul class="log">${ups}</ul></section>` : ''}`;
+}
+
+// Niveau global : « 340 / 500 XP » vers le prochain niveau, via la compétence la plus proche de monter
+export function globalXp(D, compact = false) {
+  const g = D.globalNext;
+  if (!g) return `<div class="muted">Niveau global ${D.globalLevel}</div>`;
+  const sk = SKILL[g.skill];
+  return `<div class="global-xp ${compact ? 'compact' : ''}">
+    <div class="muted small">Niveau global ${D.globalLevel}</div>
+    ${xpLine(g.xp, g.need)}
+    ${bar(compact ? 'gx-c' : 'gx', g.xp, g.need, '#7a5410', compact ? 'thin' : '')}
+    ${compact ? '' : `<div class="small muted" style="margin-top:3px">Niveau ${D.globalLevel + 1} : dès que ${sk.icon} ${sk.name} monte${g.ready ? ` · barre pleine, il manque ${RULES.gateDays - D.gate.count} jour(s) régulier(s)` : ''}</div>`}
+  </div>`;
 }
 
 function chart() {
