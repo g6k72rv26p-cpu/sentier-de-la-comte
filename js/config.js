@@ -1,0 +1,81 @@
+// ============================================================
+//  RÉGLAGES DU JEU : tous les chiffres sont ici, et seulement ici.
+//  Modifie une valeur, recharge l'app : tout est recalculé
+//  depuis ton journal (aucune donnée n'est perdue).
+// ============================================================
+
+// ---------- Règles générales ----------
+export const RULES = {
+  dayStartHour: 4,          // une saisie à 1h du matin compte pour la veille
+  skillDailyCap: 30,        // XP max par compétence et par jour
+  globalDailyCap: 80,       // XP max toutes compétences confondues par jour
+  validDayXp: 10,           // XP minimum pour qu'un jour soit « validé »
+  gateDays: 5,              // jours validés requis…
+  gateWindow: 7,            // …sur les 7 derniers jours pour monter de niveau
+  innEvery: 7,              // 1 nuit à l'auberge gagnée tous les 7 jours de série
+  innMax: 3,                // stock maximum
+  innStart: 1,              // nuit offerte au départ
+  maxSkillLevel: 30,
+};
+
+// XP nécessaire pour passer du niveau n à n+1
+export const xpForLevel = (n) => 60 + 40 * (n - 1);
+
+// ---------- Pas (compétence Endurance) ----------
+// XP continue et dégressive : chaque tranche de 1 000 pas rapporte
+// `xpPer1000` jusqu'au seuil `upTo`. Au-delà du dernier seuil : 0 XP.
+//   1 000 pas → 2 XP · 3 000 → 6 · 5 000 → 10 · 7 500 → 14 · 10 000 → 19 (bonus de palier inclus)
+//   Au-delà de 10 000 : plus rien (anti-ego, anti-blessure).
+export const STEPS = {
+  segments: [
+    { upTo: 3000,  xpPer1000: 2 },
+    { upTo: 7000,  xpPer1000: 1.5 },
+    { upTo: 10000, xpPer1000: 1 },
+  ],
+  bonuses: [               // petits bonus symboliques aux paliers
+    { at: 5000,  xp: 1 },
+    { at: 7500,  xp: 1 },
+    { at: 10000, xp: 2 },
+  ],
+  dailyCap: 20,            // plafond d'XP « pas » par jour (dans le plafond Endurance de 30)
+  maxInput: 100000,        // saisie maximale acceptée
+};
+
+// ---------- Cahier d'habitudes ----------
+export const HABITS = {
+  xpPerCheck: 5,           // XP par case cochée (soumise aux plafonds du jour)
+  editableDays: 7,         // on peut cocher jusqu'à 7 jours en arrière
+  maxHabits: 12,
+};
+
+// ---------- Livre Rouge ----------
+export const JOURNAL = {
+  xp: 10,                  // XP de Sagesse pour la page du jour (1 fois par jour)
+  minChars: 20,            // longueur minimale d'une page pour compter
+  memoryAfterDays: 30,     // « Il y a un mois… »
+  memoryTolerance: 10,     // cherche une page entre 20 et 40 jours en arrière
+};
+
+// ---------- Quêtes de la semaine ----------
+export const WEEKLY = {
+  count: 3,                // défis tirés chaque lundi
+  bonusXp: 10,             // bonus par défi relevé (hors plafond, très léger)
+  recapFromHour: 12,       // le récap s'affiche le dimanche à partir de midi
+};
+
+// ---------- Chapitres mensuels ----------
+export const CHAPTERS_CFG = {
+  questBonusXp: 15,        // bonus par quête de chapitre accomplie (hors plafond)
+};
+
+// ---------- Mauvais jour & reprise douce ----------
+export const GENTLE = {
+  miniXp: 5,               // une seule action minimale : 5 XP, et le jour est validé
+  missedDays: 3,           // après 3 jours ratés d'affilée → reprise minuscule
+};
+
+// ---------- Réglages par défaut ----------
+export const DEFAULTS = {
+  avgOrder: 20,            // € d'une commande Uber Eats moyenne
+  bedtime: '23:00',        // heure de coucher visée
+};

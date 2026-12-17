@@ -1,29 +1,17 @@
 // Catalogue du jeu : compétences, activités, quêtes, rangs, équipement.
 // Tout ce qui est "réglage d'équilibrage" vit ici.
 
-export const RULES = {
-  dayStartHour: 4,          // une saisie à 1h du matin compte pour la veille
-  skillDailyCap: 30,        // XP max par compétence et par jour
-  globalDailyCap: 80,       // XP max toutes compétences confondues par jour
-  validDayXp: 10,           // XP minimum pour qu'un jour soit « validé »
-  gateDays: 5,              // jours validés requis…
-  gateWindow: 7,            // …sur les 7 derniers jours pour monter de niveau
-  innEvery: 7,              // 1 nuit à l'auberge gagnée tous les 7 jours de série
-  innMax: 3,                // stock maximum
-  innStart: 1,              // nuit offerte au départ
-  maxSkillLevel: 30,
-};
-
-// XP nécessaire pour passer du niveau n à n+1
-export const xpForLevel = (n) => 60 + 40 * (n - 1);
+// Les chiffres d'équilibrage vivent dans config.js (ré-exportés ici pour compatibilité).
+export { RULES, xpForLevel } from './config.js';
+import { GENTLE } from './config.js';
 
 export const SKILLS = [
   { id: 'endurance', name: 'Endurance', icon: '🥾', color: '#7a5a2b', desc: 'Marche, trot, course' },
   { id: 'force',     name: 'Force',     icon: '🛡️', color: '#8a3324', desc: 'Renfo, gainage, étirements' },
-  { id: 'nage',      name: 'Nage',      icon: '🌊', color: '#2f5f7a', desc: 'Piscine' },
   { id: 'festin',    name: 'Festin',    icon: '🍞', color: '#9a6b14', desc: 'Repas maison, pas de sucré' },
   { id: 'repos',     name: 'Repos',     icon: '🌙', color: '#4b4a7a', desc: 'Coucher, sommeil' },
   { id: 'volonte',   name: 'Volonté',   icon: '✨', color: '#3d6b3a', desc: 'Uber Eats évité, envies surmontées' },
+  { id: 'sagesse',   name: 'Sagesse',   icon: '📜', color: '#5e3a6e', desc: 'Livre Rouge, lecture, calme' },
 ];
 export const SKILL = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 
@@ -44,9 +32,6 @@ export const ACTIVITIES = [
   { id: 'gainage',   skill: 'force', label: 'Gainage 5 min',               xp: 10, perDay: 1 },
   { id: 'renfo',     skill: 'force', label: 'Renfo poids du corps 10 min', xp: 15, perDay: 1 },
   { id: 'etirements',skill: 'force', label: 'Étirements 10 min',           xp: 10, perDay: 1 },
-  // Nage (les étapes de quête sont générées dynamiquement, voir QUESTS)
-  { id: 'piscine15', skill: 'nage', label: 'Piscine 15 min', xp: 20, perDay: 1, needsQuest: 'piscine' },
-  { id: 'piscine30', skill: 'nage', label: 'Piscine 30 min', xp: 25, perDay: 1, needsQuest: 'piscine' },
   // Festin
   { id: 'maison',    skill: 'festin', label: 'Repas fait maison',        xp: 10, perDay: 2 },
   { id: 'fruit',     skill: 'festin', label: 'Fruit au lieu du sucré',   xp: 5,  perDay: 2 },
@@ -59,6 +44,12 @@ export const ACTIVITIES = [
   // Volonté
   { id: 'uber',      skill: 'volonte', label: 'Uber Eats évité',         xp: 15, perDay: 2, euros: true },
   { id: 'envie',     skill: 'volonte', label: 'Envie de sucre surmontée', xp: 10, perDay: 2 },
+  // Sagesse
+  { id: 'lecture',   skill: 'sagesse', label: 'Lecture 10 min',           xp: 10, perDay: 1 },
+  { id: 'respir',    skill: 'sagesse', label: 'Respiration calme 5 min',  xp: 5,  perDay: 1 },
+  // Mauvais jour / reprise douce : valident la journée à elles seules
+  { id: 'mini_marche', skill: 'endurance', label: '5 minutes de marche (petit pas)', xp: GENTLE.miniXp, perDay: 1, validates: true, hidden: true },
+  { id: 'mini_case',   skill: 'volonte',   label: 'Une case : je suis là',           xp: GENTLE.miniXp, perDay: 1, validates: true, hidden: true },
   // Réservées au bilan du soir (pas dans le journal rapide)
   { id: 'b_maison',  skill: 'festin',  label: 'Repas : tout maison',       xp: 15, perDay: 1, bilanOnly: true },
   { id: 'b_mixte',   skill: 'festin',  label: 'Repas : moitié maison',     xp: 5,  perDay: 1, bilanOnly: true },
@@ -66,23 +57,17 @@ export const ACTIVITIES = [
   { id: 'b_tard',    skill: 'repos',   label: 'Couché un peu tard',        xp: 3,  perDay: 1, bilanOnly: true },
   { id: 'b_honnete', skill: 'volonte', label: 'Bilan du soir honnête',     xp: 5,  perDay: 1, bilanOnly: true },
   { id: 'b_rien',    skill: 'volonte', label: '(marqueur sans XP)',        xp: 0,  perDay: 9, bilanOnly: true },
+  // Événements calculés (jamais saisis directement) : l'XP est portée par l'événement
+  { id: 'pas',         skill: 'endurance', label: 'Pas du jour',            synthetic: true },
+  { id: 'habit',       skill: 'volonte',   label: 'Case du cahier',         synthetic: true },
+  { id: 'livre',       skill: 'sagesse',   label: 'Page du Livre Rouge',    synthetic: true },
+  { id: 'defi',        skill: 'volonte',   label: 'Défi de la semaine',     synthetic: true, capExempt: true },
+  { id: 'chapitre',    skill: 'volonte',   label: 'Quête de chapitre',      synthetic: true, capExempt: true },
+  // Héritage de la v1 : XP de Nage versée en Endurance, rejouée à l'identique
+  { id: 'legacy_nage', skill: 'endurance', label: 'Héritage de la Nage',    synthetic: true, capExempt: true, storedXp: true },
 ];
 
 export const QUESTS = {
-  piscine: {
-    id: 'piscine',
-    title: 'Première visite à la piscine',
-    skill: 'nage',
-    intro: 'Aller seul à la piscine fait peur. On découpe la montagne en cailloux : une seule étape par jour, et chacune est une vraie victoire.',
-    steps: [
-      { id: 'q_pisc1', label: 'Repérer les horaires calmes de la piscine', xp: 10, tip: 'Cherche les créneaux du midi ou du soir en semaine : bassins plus calmes, moins de regards.' },
-      { id: 'q_pisc2', label: 'Préparer le sac (maillot, bonnet, serviette, cadenas)', xp: 10, tip: 'Un sac prêt près de la porte, c’est la moitié du chemin.' },
-      { id: 'q_pisc3', label: 'Y aller 5 minutes : entrer, regarder, repartir', xp: 15, tip: 'Tu n’as même pas à te mouiller. Repartir au bout de 5 min est une réussite totale.' },
-      { id: 'q_pisc4', label: 'Se mettre à l’eau et nager (ou marcher) 10 min', xp: 20, tip: 'Ligne lente, à ton rythme. Marcher dans l’eau compte aussi.' },
-      { id: 'q_pisc5', label: 'Y retourner une deuxième fois', xp: 20, tip: 'La deuxième fois scelle l’habitude. Après ça, la piscine est à toi.' },
-    ],
-    reward: 'Écharpe des eaux vives + séances piscine débloquées',
-  },
   course: {
     id: 'course',
     title: 'Reprise de la course',
@@ -114,8 +99,8 @@ export const GEAR = [
   { id: 'bottes',    name: 'Bottes de coureur',    quest: 'course' },
   { id: 'brassards', name: 'Brassards de cuir',    skill: 'force', level: 2 },
   { id: 'bouclier',  name: 'Bouclier rond',        skill: 'force', level: 4 },
-  { id: 'bonnet',    name: 'Écharpe des eaux vives', quest: 'piscine' },
-  { id: 'cape',      name: 'Cape des rivières',    skill: 'nage', level: 3 },
+  { id: 'bonnet',    name: 'Écharpe du pèlerin',   weekly: 1 },   // 1re semaine de défis complète
+  { id: 'cape',      name: 'Cape du sage',         skill: 'sagesse', level: 3 },
   { id: 'sac',       name: 'Sac de voyage',        skill: 'festin', level: 2 },
   { id: 'lanterne',  name: 'Lanterne',             skill: 'repos', level: 2 },
   { id: 'bourse',    name: 'Bourse',               skill: 'volonte', level: 2 },
@@ -142,4 +127,22 @@ export const CAP_MSGS = [
   'Limite du jour atteinte. Un rôdeur sage sait s’arrêter : tes articulations te remercieront demain.',
   'Assez pour aujourd’hui ! La régularité forge les héros, pas l’excès.',
   'Ton sac d’XP est plein pour aujourd’hui. Repose-toi, la route sera encore là demain.',
+];
+
+export const GENTLE_MSGS = [
+  'Bon retour, voyageur. Pas de compte à rendre ici : la route t’a attendu.',
+  'Quelques jours de brume, ça arrive à tout le monde. On reprend par un tout petit pas.',
+  'Tu es revenu, et c’est ça qui compte. Une seule case aujourd’hui suffit.',
+];
+export const BADDAY_MSGS = [
+  'Jour de pluie. On fait le minimum, et le minimum, c’est déjà beaucoup.',
+  'Les jours gris font partie du voyage. Une seule petite chose, puis repos.',
+];
+
+// Habitudes proposées au départ (modifiables dans le Cahier)
+export const DEFAULT_HABITS = [
+  { id: 'h_eau',     name: 'Eau 1,5 L',            skill: 'festin' },
+  { id: 'h_legumes', name: 'Légumes à un repas',   skill: 'festin' },
+  { id: 'h_ecran',   name: 'Pas d’écran au lit',   skill: 'repos' },
+  { id: 'h_lecture', name: 'Lire 10 pages',        skill: 'sagesse' },
 ];

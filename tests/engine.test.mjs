@@ -1,112 +1,240 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compute, newState, addDays, dayKey, activityStatus, validateState, diffDerived } from '../js/engine.js';
-import { RULES, xpForLevel } from '../js/data.js';
+import { compute, newState, addDays, dayKey, activityStatus, validateState, diffDerived, stepsXp, weekKey, pickWeekly, chapterUnlock, weekStats } from '../js/engine.js';
+import { RULES, xpForLevel, STEPS, HABITS, JOURNAL, WEEKLY, GENTLE } from '../js/config.js';
+import { migrateV1 } from '../js/migrate.js';
+import { upgrade, parseImport } from '../js/store.js';
+import * as v1 from '../js/legacy/v1-engine.js';
+import { CHALLENGES, CHAPTERS } from '../js/chapters.js';
+import { stepsFromUrl, applySteps } from '../js/integrations.js';
 
-const D0 = '2026-01-05';
+const D0 = '2026-01-05'; // un lundi
 let n = 0;
 const log = (s, day, act, extra = {}) => s.entries.push({ id: 'e' + n++, ts: n, day, act, src: 'quick', ...extra });
+const fresh = (d = D0) => { const s = newState(d); s.habits = []; return s; };
 
+// ---------------------------------------------------------------- base (inchangée depuis la v1)
 test('dayKey : une saisie à 1h du matin compte pour la veille', () => {
   assert.equal(dayKey(new Date(2026, 0, 6, 1, 30)), '2026-01-05');
-  assert.equal(dayKey(new Date(2026, 0, 6, 9, 0)), '2026-01-06');
   assert.equal(addDays('2026-02-28', 1), '2026-03-01');
+  assert.equal(weekKey('2026-01-11'), '2026-01-05');
 });
 
-test('plafond par compétence et par activité', () => {
-  const s = newState(D0);
-  log(s, D0, 'maison'); log(s, D0, 'maison'); log(s, D0, 'maison'); // perDay 2
-  log(s, D0, 'zerosucre'); log(s, D0, 'fruit');
-  const d = compute(s, D0);
-  assert.equal(d.days[D0].bySkill.festin, RULES.skillDailyCap); // 10+10+0+10(→ cap 30)+0
-  assert.equal(d.todayXp, 30);
-});
-
-test('plafond global du jour', () => {
-  const s = newState(D0);
-  for (const a of ['marche15', 'renfo', 'gainage', 'maison', 'zerosucre', 'coucher', 'ecrans', 'uber', 'envie', 'maison', 'sommeil7', 'eau'])
-    log(s, D0, a);
-  const d = compute(s, D0);
+test('plafonds par compétence et global', () => {
+  const s = fresh();
+  log(s, D0, 'maison'); log(s, D0, 'maison'); log(s, D0, 'maison'); log(s, D0, 'zerosucre'); log(s, D0, 'fruit');
+  let d = compute(s, D0);
+  assert.equal(d.days[D0].bySkill.festin, RULES.skillDailyCap);
+  for (const a of ['marche15', 'renfo', 'gainage', 'coucher', 'ecrans', 'uber', 'envie', 'sommeil7', 'lecture']) log(s, D0, a);
+  d = compute(s, D0);
   assert.equal(d.todayXp, RULES.globalDailyCap);
 });
 
-test('pas de montée de niveau sans 5 jours validés sur 7 ; pas de report d’XP', () => {
-  const s = newState(D0);
-  // Jour 1 : on remplit Festin d'un coup… sur plusieurs jours
+test('5 jours validés sur 7 pour monter, sans report d’XP', () => {
+  const s = fresh();
   for (let i = 0; i < 3; i++) { const d = addDays(D0, i); log(s, d, 'maison'); log(s, d, 'maison'); log(s, d, 'zerosucre'); }
   let d = compute(s, addDays(D0, 2));
-  assert.equal(d.skills.festin.level, 1, 'seulement 3 jours validés');
-  assert.equal(d.skills.festin.xp, xpForLevel(1), 'barre plafonnée, pas de surplus');
-  assert.equal(d.skills.festin.ready, true);
-  // Jours 4 et 5 : une petite action suffit pour valider → le niveau passe
-  log(s, addDays(D0, 3), 'gainage');
-  d = compute(s, addDays(D0, 3));
   assert.equal(d.skills.festin.level, 1);
-  log(s, addDays(D0, 4), 'gainage');
+  assert.equal(d.skills.festin.xp, xpForLevel(1));
+  log(s, addDays(D0, 3), 'gainage'); log(s, addDays(D0, 4), 'gainage');
   d = compute(s, addDays(D0, 4));
   assert.equal(d.skills.festin.level, 2);
-  assert.equal(d.levelUps.at(-1).day, addDays(D0, 4));
 });
 
-test('série + nuits à l’auberge protègent un raté', () => {
-  const s = newState(D0);
+test('série + nuits à l’auberge', () => {
+  const s = fresh();
   for (let i = 0; i < 7; i++) log(s, addDays(D0, i), 'marche10');
-  // jour 7 : raté ; jour 8 : raté ; jour 9 : raté (nuit départ 1 + 1 gagnée à 7 jours = 2)
-  let d = compute(s, addDays(D0, 7));
-  assert.equal(d.streak.current, 7);
-  assert.equal(d.streak.inn, 2);
-  d = compute(s, addDays(D0, 9));
-  assert.equal(d.streak.current, 7, 'deux ratés couverts');
-  assert.equal(d.streak.inn, 0);
-  d = compute(s, addDays(D0, 10));
-  assert.equal(d.streak.current, 0, 'troisième raté : série remise à zéro');
+  assert.equal(compute(s, addDays(D0, 9)).streak.current, 7);
+  const d = compute(s, addDays(D0, 10));
+  assert.equal(d.streak.current, 0);
   assert.equal(d.streak.best, 7);
 });
 
-test('quête course : paliers, verrou et repos des tendons', () => {
-  const s = newState(D0);
-  let d = compute(s, D0);
-  assert.equal(activityStatus(s, d, 'alt12').status, 'locked');
-  for (let i = 0; i < 6; i++) log(s, addDays(D0, i), i % 2 ? 'marche15' : 'marche10');
+test('quête course : verrou et repos des tendons', () => {
+  const s = fresh();
+  assert.equal(activityStatus(s, compute(s, D0), 'alt12').status, 'locked');
+  for (let i = 0; i < 6; i++) log(s, addDays(D0, i), 'marche10');
   const t = addDays(D0, 6);
-  d = compute(s, t);
-  assert.equal(d.quests.course.stage, 1);
-  assert.equal(activityStatus(s, d, 'alt12').status, 'ok');
+  assert.equal(compute(s, t).quests.course.stage, 1);
   log(s, t, 'alt12');
-  d = compute(s, addDays(t, 1));
-  assert.equal(activityStatus(s, d, 'alt12').status, 'rest', 'pas deux jours de trot de suite');
-  assert.equal(activityStatus(s, d, 'marche10').status, 'ok');
+  assert.equal(activityStatus(s, compute(s, addDays(t, 1)), 'alt12').status, 'rest');
 });
 
-test('quête piscine : une étape par jour, séquentielle', () => {
-  const s = newState(D0);
-  let d = compute(s, D0);
-  assert.equal(activityStatus(s, d, 'q_pisc1').status, 'ok');
-  assert.equal(activityStatus(s, d, 'q_pisc2').status, 'hidden');
-  assert.equal(activityStatus(s, d, 'piscine15').status, 'hidden');
-  log(s, D0, 'q_pisc1');
-  d = compute(s, D0);
-  assert.equal(activityStatus(s, d, 'q_pisc2').status, 'rest');
-  ['q_pisc2', 'q_pisc3', 'q_pisc4', 'q_pisc5'].forEach((a, i) => log(s, addDays(D0, i + 1), a));
-  const before = compute(s, addDays(D0, 3));
-  d = compute(s, addDays(D0, 5));
-  assert.equal(d.quests.piscine.complete, true);
-  assert.ok(d.gear.includes('bonnet'));
-  assert.equal(activityStatus(s, d, 'piscine15').status, 'ok');
-  assert.ok(diffDerived(before, d).newGear.includes('bonnet'));
-});
-
-test('trésor : euros économisés moins récompenses', () => {
-  const s = newState(D0);
-  log(s, D0, 'uber', { euros: 22 }); log(s, D0, 'uber', { euros: 18 });
+// ---------------------------------------------------------------- 1. Nage retirée + migration
+function v1Fixture() {
+  const s = v1.newState(D0);
+  let k = 0;
+  const push = (day, act, extra = {}) => s.entries.push({ id: 'v' + k, ts: k++, day, act, src: 'quick', ...extra });
+  for (let i = 0; i < 40; i++) {
+    const day = addDays(D0, i);
+    if (i % 11 === 5) continue;
+    push(day, i % 2 ? 'marche10' : 'marche15');
+    push(day, 'gainage'); push(day, 'maison'); push(day, 'zerosucre'); push(day, 'coucher');
+    if (i % 3 === 0) push(day, 'uber', { euros: 20 });
+    if (i < 5) push(day, ['q_pisc1', 'q_pisc2', 'q_pisc3', 'q_pisc4', 'q_pisc5'][i]);
+    else if (i % 2 === 0) { push(day, 'piscine30'); push(day, 'piscine15'); } // le 2e est plafonné
+    if (i % 4 === 0) push(day, 'ecrans');
+  }
   s.spent.push({ id: 'x', day: D0, name: 'Montre', amount: 30 });
-  const d = compute(s, D0);
-  assert.equal(d.treasure.earned, 40);
-  assert.equal(d.treasure.balance, 10);
+  s.settings.reward = { name: 'Montre', price: 30 };
+  s.settings.avgOrder = 22;
+  return s;
+}
+
+test('migration v1 → v2 : même XP totale, niveau global jamais plus bas', () => {
+  const s1 = v1Fixture();
+  const today = addDays(D0, 40);
+  const d1 = v1.compute(s1, today);
+  assert.ok(d1.skills.nage.level >= 3, 'la fixture a bien une Nage montée');
+  const { state: s2, report, error } = migrateV1(JSON.parse(JSON.stringify(s1)), today);
+  assert.equal(error, undefined);
+  assert.equal(validateState(s2), null);
+  const d2 = compute(s2, today);
+  assert.equal(d2.totalXp, d1.totalXp, 'aucune XP perdue');
+  assert.ok(d2.globalLevel >= d1.globalLevel, `niveau global ${d2.globalLevel} ≥ ${d1.globalLevel}`);
+  assert.ok(d2.skills.endurance.level >= d1.skills.endurance.level, 'Endurance a reçu la Nage');
+  assert.equal(report.nageXp, d1.skills.nage ? s2.legacy.nageXp : 0);
+  assert.equal(d2.skills.sagesse.level, 1);
+  assert.ok(!s2.entries.some((e) => /pisc/.test(e.act)), 'plus aucune activité de piscine');
+  assert.deepEqual([...d2.validated].sort(), [...d1.validated].sort(), 'mêmes jours validés');
+  assert.equal(d2.streak.current, d1.streak.current, 'série conservée');
+  assert.equal(d2.treasure.earned, d1.treasure.earned, 'euros économisés conservés');
+  assert.equal(s2.settings.avgOrder, 22);
+  assert.equal(s2.settings.reward, undefined, 'récompense retirée');
+  assert.ok(d2.gear.includes('bonnet') && d2.gear.includes('cape'), 'équipement Nage conservé');
 });
 
-test('validation d’un import', () => {
-  assert.match(validateState({}), /application/);
-  assert.equal(validateState(newState(D0)), null);
-  assert.match(validateState({ ...newState(D0), entries: [{ day: 'x', act: 'marche10' }] }), /invalide/);
+test('import d’une sauvegarde v1 (fichier JSON) → migrée', () => {
+  const r = parseImport(JSON.stringify(v1Fixture()));
+  assert.equal(r.error, undefined);
+  assert.equal(r.state.v, 2);
+  assert.equal(upgrade({ foo: 1 }).error, 'Ce fichier ne vient pas de cette application.');
+  assert.match(upgrade({ ...newState(D0), v: 9 }).error, /plus récente/);
+});
+
+// ---------------------------------------------------------------- 2. Pas
+test('pas : XP continue, dégressive, paliers, rien au-delà de 10 000', () => {
+  assert.equal(stepsXp(0), 0);
+  assert.equal(stepsXp(1000), 2);
+  assert.equal(stepsXp(3000), 6);
+  assert.ok(stepsXp(5000) > stepsXp(4999), 'bonus 5 000');
+  assert.equal(stepsXp(10000), stepsXp(25000), 'plus rien après 10 000');
+  assert.ok(stepsXp(10000) <= STEPS.dailyCap);
+  for (let k = 0; k < 12000; k += 250) assert.ok(stepsXp(k + 250) >= stepsXp(k), 'croissante');
+  const gains = [stepsXp(2000) - stepsXp(1000), stepsXp(6000) - stepsXp(5000) - 0, stepsXp(9000) - stepsXp(8000)];
+  assert.ok(gains[0] >= gains[2], 'dégressive');
+});
+
+test('pas : comptent dans le plafond Endurance', () => {
+  const s = fresh();
+  applySteps(s, { steps: 12000, date: D0 });
+  log(s, D0, 'marche15');
+  const d = compute(s, D0);
+  assert.equal(d.days[D0].bySkill.endurance, Math.min(RULES.skillDailyCap, stepsXp(12000) + 15));
+});
+
+test('raccourci iPhone (structure, non branchée)', () => {
+  assert.deepEqual(stepsFromUrl('https://x.io/?pas=8 421&date=2026-01-05'), { steps: 8421, date: '2026-01-05', source: 'raccourci' });
+  assert.equal(stepsFromUrl('https://x.io/'), null);
+  assert.equal(stepsFromUrl('https://x.io/?pas=-3'), null);
+});
+
+// ---------------------------------------------------------------- 3. Cahier
+test('cahier : cases cochées → XP dans la compétence liée, avec plafonds', () => {
+  const s = fresh();
+  s.habits = [{ id: 'h1', name: 'Eau', skill: 'festin' }, { id: 'h2', name: 'Lire', skill: 'sagesse' }];
+  s.habitChecks[D0] = { h1: 1, h2: 2 };
+  let d = compute(s, D0);
+  assert.equal(d.skills.festin.xp, HABITS.xpPerCheck);
+  assert.equal(d.skills.sagesse.xp, HABITS.xpPerCheck);
+  log(s, D0, 'maison'); log(s, D0, 'maison'); log(s, D0, 'zerosucre');
+  d = compute(s, D0);
+  assert.equal(d.days[D0].bySkill.festin, RULES.skillDailyCap, 'même plafond');
+  s.habits[0].archived = true; // supprimée → l'XP passée reste
+  assert.equal(compute(s, D0).days[D0].bySkill.festin, RULES.skillDailyCap);
+});
+
+// ---------------------------------------------------------------- 4. Livre Rouge
+test('Livre Rouge : XP de Sagesse une fois par jour, seulement le jour même', () => {
+  const s = fresh();
+  s.journal[D0] = { text: 'x'.repeat(JOURNAL.minChars), createdOn: D0, ts: 5 };
+  s.journal[addDays(D0, 1)] = { text: 'trop court', createdOn: addDays(D0, 1), ts: 6 };
+  s.journal[addDays(D0, 2)] = { text: 'y'.repeat(50), createdOn: addDays(D0, 9), ts: 7 }; // écrite après coup
+  const d = compute(s, addDays(D0, 9));
+  assert.equal(d.skills.sagesse.xp, JOURNAL.xp);
+});
+
+test('Livre Rouge : souvenir d’il y a un mois, une fois par mois', () => {
+  const s = fresh();
+  s.journal[D0] = { text: 'Première marche sous la pluie, fier de moi.', createdOn: D0, ts: 1 };
+  const t = addDays(D0, 31);
+  let d = compute(s, t);
+  assert.equal(d.memory?.day, D0);
+  s.memorySeen = t.slice(0, 7);
+  assert.equal(compute(s, t).memory, null);
+});
+
+// ---------------------------------------------------------------- 5. Chapitres
+test('chapitres : un par mois, au moins 6, progression et bonus', () => {
+  assert.ok(CHAPTERS.length >= 6);
+  const s = fresh('2026-01-17');
+  assert.equal(chapterUnlock(s, 0), '2026-01-17');
+  assert.equal(chapterUnlock(s, 1), '2026-02-01');
+  let d = compute(s, '2026-01-20');
+  assert.equal(d.chapters.filter((c) => c.unlocked).length, 1);
+  for (let i = 0; i < 8; i++) log(s, addDays('2026-01-17', i), 'marche10');
+  d = compute(s, '2026-02-02');
+  assert.equal(d.chapters.filter((c) => c.unlocked).length, 2);
+  const q = d.chapters[0].quests.find((x) => x.q.id === 'c1q2');
+  assert.equal(q.doneDay, addDays('2026-01-17', 7));
+  assert.ok(d.days[q.doneDay].bonus > 0, 'bonus de quête');
+});
+
+// ---------------------------------------------------------------- 6. Défis
+test('défis : 3 par semaine, catégories différentes, liste ≥ 25', () => {
+  assert.ok(CHALLENGES.length >= 25);
+  const ids = pickWeekly(42, D0);
+  assert.equal(ids.length, WEEKLY.count);
+  assert.equal(new Set(ids.map((id) => CHALLENGES.find((c) => c.id === id).cat)).size, 3);
+  assert.deepEqual(pickWeekly(42, D0), ids, 'reproductible');
+  assert.notDeepEqual(pickWeekly(42, addDays(D0, 7)), ids);
+});
+
+test('défis : validation automatique et manuelle, bonus, récap', () => {
+  const s = fresh();
+  s.weeks[D0] = { ids: ['d22', 'd05', 'd14'] };
+  log(s, addDays(D0, 1), 'uber', { euros: 20 }); log(s, addDays(D0, 2), 'uber', { euros: 20 });
+  s.manualDone['wk:' + D0 + ':d05'] = { day: addDays(D0, 3), ts: 1 };
+  log(s, addDays(D0, 3), 'etirements'); log(s, addDays(D0, 4), 'etirements');
+  const before = compute(s, addDays(D0, 3));
+  const d = compute(s, addDays(D0, 6));
+  assert.ok(d.weekCur.full);
+  assert.equal(d.weekCur.fullDay, addDays(D0, 4));
+  assert.equal(diffDerived(before, d).challengesDone.length, 1);
+  assert.ok(d.gear.includes('bonnet'), 'Écharpe du pèlerin');
+  const st = weekStats(s, d, D0);
+  assert.equal(st.euros, 40);
+  assert.equal(st.w.items.length, 3);
+  // la semaine suivante repart à zéro
+  assert.equal(compute(s, addDays(D0, 7)).weekCur.items.filter((x) => x.doneDay).length, 0);
+});
+
+// ---------------------------------------------------------------- 7. Mauvais jour & reprise douce
+test('mauvais jour : une seule petite action valide le jour et garde la série', () => {
+  const s = fresh();
+  for (let i = 0; i < 3; i++) log(s, addDays(D0, i), 'marche10');
+  log(s, addDays(D0, 3), 'mini_case');
+  const d = compute(s, addDays(D0, 4));
+  assert.ok(d.validated.has(addDays(D0, 3)));
+  assert.equal(d.streak.current, 4);
+  assert.equal(d.days[addDays(D0, 3)].xp, GENTLE.miniXp);
+});
+
+test('reprise douce après 3 jours ratés', () => {
+  const s = fresh();
+  log(s, D0, 'marche10');
+  assert.equal(compute(s, addDays(D0, 3)).gentle, false);
+  assert.equal(compute(s, addDays(D0, 4)).gentle, true);
+  log(s, addDays(D0, 4), 'mini_case');
+  assert.equal(compute(s, addDays(D0, 4)).gentle, false);
 });

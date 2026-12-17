@@ -262,7 +262,7 @@ input[type=text], input[type=number] {
 /* ---------- Barre d'onglets ---------- */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 6px 6px calc(var(--sab) + 6px);
   background: linear-gradient(#3b2d1d, var(--night));
   box-shadow: 0 -2px 12px rgba(0,0,0,.25);
@@ -276,3 +276,47 @@ input[type=text], input[type=number] {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 .seal ~ h2 { padding-right: 46px; }
+
+/* ================= v2 ================= */
+.top-actions { display: flex; align-items: center; gap: 4px; }
+.pill { border: 1px solid rgba(246,220,154,.45); background: rgba(255,255,255,.06); color: #f2e2b8; border-radius: 99px; padding: 7px 12px; font-size: 15px; min-height: 38px; white-space: nowrap; }
+.pill.on { background: #f2e2b8; color: var(--night); font-weight: 700; }
+.pill:active { transform: scale(.97); }
+@media (max-width: 440px) { .brand span { display: none; } }
+
+.steps-row { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; min-height: 50px; padding: 8px 12px; border-radius: 12px; border: 1px dashed var(--edge); background: rgba(255,250,240,.7); text-align: left; }
+.steps-row .t { flex: 1; }
+.steps-row .x { font-weight: 800; color: var(--green); }
+.steps-form input[type=number] { font-size: 34px; text-align: center; font-family: 'Cinzel', serif; font-weight: 800; min-height: 64px; margin: 8px 0 4px; }
+input[type=time], input[type=date], select { width: 100%; min-height: 48px; padding: 8px 12px; font: inherit; font-size: 18px; border-radius: 10px; border: 1px solid var(--edge); background: #fffaf0; color: var(--ink); -webkit-appearance: none; appearance: none; }
+textarea { font: inherit; color: var(--ink); }
+
+.linkcard { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.memory blockquote { margin: 8px 0 12px; padding: 10px 14px; border-left: 3px solid var(--wax); background: rgba(138,43,31,.06); font-style: italic; border-radius: 0 10px 10px 0; white-space: pre-wrap; }
+.rain { background: linear-gradient(180deg, #eef0ec, #e4e2d6); }
+.big-ok { font-family: 'Cinzel', serif; font-size: 26px; font-weight: 800; color: var(--green); margin: 8px 0 0; }
+.tiny-box { display: inline-flex; align-items: center; gap: 14px; margin: 10px auto; padding: 16px 22px; border-radius: 16px; border: 2px solid var(--edge); background: #fffaf0; font-size: 20px; font-weight: 700; box-shadow: 0 3px 0 rgba(120,85,35,.3); }
+.tiny-box .box { width: 34px; height: 34px; border: 3px solid var(--ink); border-radius: 8px; background: #fff; }
+.tiny-box:active .box { background: var(--green); }
+.rules { padding-left: 18px; margin: 0; }
+.rules li { margin-bottom: 4px; }
+.legacy { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed rgba(107,85,58,.3); }
+
+/* Chapitres */
+.chapter { padding-top: 0; overflow: hidden; }
+.chapter .band { margin: 0 -14px 10px; padding: 8px 14px; background: var(--band); color: #fff8e6; font-family: 'Cinzel', serif; font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.chapter .region { font-size: 21px; }
+.chapter .intro { font-style: italic; line-height: 1.45; margin: 6px 0; }
+.chapter .enemy { font-size: 14px; color: var(--wax); }
+details summary { cursor: pointer; color: var(--ink-soft); }
+.sheet .chapter { box-shadow: none; }
+
+/* Récap */
+.recap h2 { margin: 2px 0; }
+.recap-defis { list-style: none; padding: 0; margin: 10px 0; text-align: left; }
+.recap-defis li { padding: 4px 0; }
+.recap-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.recap-grid div { background: rgba(185,151,90,.15); border-radius: 10px; padding: 8px 4px; display: grid; }
+.recap-grid b { font-family: 'Cinzel', serif; font-size: 17px; }
+.recap-grid span { font-size: 12px; color: var(--ink-soft); }
+.modal-card { max-height: 88vh; overflow-y: auto; }

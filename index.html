@@ -20,16 +20,20 @@
 <body>
   <header class="topbar">
     <h1 class="brand">Sentier <span>de la Comté</span></h1>
-    <button class="icon-btn" data-action="toggle-sound" id="soundBtn" aria-label="Son">🔇</button>
+    <div class="top-actions">
+      <button class="pill" data-action="bad-day" id="badDayBtn">🌧️ Mauvais jour</button>
+      <button class="icon-btn" data-action="settings" aria-label="Réglages">⚙️</button>
+    </div>
   </header>
 
   <main id="view" class="view" tabindex="-1"></main>
 
   <nav class="tabbar" aria-label="Navigation">
     <button data-tab="jour"><span class="ti">🏡</span><span>Jour</span></button>
+    <button data-tab="cahier"><span class="ti">📓</span><span>Cahier</span></button>
+    <button data-tab="livre"><span class="ti">📕</span><span>Livre</span></button>
     <button data-tab="quetes"><span class="ti">🗺️</span><span>Quêtes</span></button>
-    <button data-tab="heros"><span class="ti">⚔️</span><span>Mon héros</span></button>
-    <button data-tab="sacoche"><span class="ti">🎒</span><span>Sacoche</span></button>
+    <button data-tab="heros"><span class="ti">⚔️</span><span>Héros</span></button>
   </nav>
 
   <div id="sheet" class="sheet" hidden>
