@@ -7,6 +7,8 @@ import { app, commit } from '../core.js';
 import { esc, euro, num, bar, fmtDay, fmtLong, dateOf, openSheet, showModal, sparkles } from '../ui.js';
 import { challengeTitle } from './jour.js';
 import { councilDue } from './conseil.js';
+import { mapCard } from './carte.js';
+import { STOPS } from '../map.js';
 import * as sfx from '../sfx.js';
 
 const goalTxt = (x) => (x.q?.goal || x.ch?.goal).type === 'manual' ? '' : `${x.progress}/${x.n}`;
@@ -14,7 +16,7 @@ const shortDay = (k) => dateOf(k).toLocaleDateString('fr-FR', { weekday: 'short'
 
 export function view() {
   const D = app.D;
-  return chapterCard(D.chapters[D.chapterIdx], true) + weeklyCard() + chaptersList() + courseCard() + eurosCard();
+  return chapterCard(D.chapters[D.chapterIdx], true) + mapCard() + weeklyCard() + chaptersList() + courseCard() + eurosCard();
 }
 
 // ---------------------------------------------------------------- chapitres
@@ -36,8 +38,20 @@ function chapterCard(c, current) {
     <div class="band">${ch.act} · ${current ? 'chapitre en cours' : fmtLong(c.unlock)}</div>
     <h2 class="region">${esc(ch.region)} <small>${done}/${c.quests.length}</small></h2>
     <details ${current ? 'open' : ''}><summary class="small">Le récit</summary><p class="intro">${esc(ch.intro)}</p></details>
+    ${mapLink(c)}
     <ul class="quest-steps">${quests}</ul>
   </section>`;
+}
+
+// Lien chapitre ↔ carte : lieux de la région, et où se trouve le héros
+function mapLink(c) {
+  const m = app.D.map;
+  const here = STOPS[m.idx];
+  const places = STOPS.filter((s) => s.ch === c.i);
+  if (!places.length) return '';
+  const inRegion = here.ch === c.i;
+  return `<p class="small map-link">🗺️ Sur la carte : ${places.map((s) => `<span class="${STOPS.indexOf(s) <= m.idx ? 'got' : ''}">${esc(s.name)}</span>`).join(' · ')}.
+    ${inRegion ? '<b>Ton héros y est !</b>' : STOPS.indexOf(places[0]) > m.idx ? `Ton héros est encore à ${esc(here.name)}.` : 'Région déjà traversée.'}</p>`;
 }
 
 function chaptersList() {

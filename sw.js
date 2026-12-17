@@ -1,13 +1,15 @@
 // Service worker : l'app entière est mise en cache pour fonctionner hors ligne.
 // Pense à incrémenter VERSION à chaque mise en ligne d'une nouvelle version.
-const VERSION = 'sentier-v2';
+const VERSION = 'sentier-v3';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/style.css',
   './js/app.js', './js/core.js', './js/ui.js', './js/config.js', './js/data.js', './js/chapters.js',
   './js/engine.js', './js/store.js', './js/migrate.js', './js/integrations.js', './js/avatar.js', './js/sfx.js',
+  './js/map.js', './js/trophies.js',
   './js/legacy/v1-engine.js', './js/legacy/v1-data.js',
   './js/views/jour.js', './js/views/cahier.js', './js/views/livre.js', './js/views/quetes.js', './js/views/heros.js', './js/views/sacoche.js',
+  './js/views/veillee.js', './js/views/conseil.js', './js/views/carte.js', './js/views/succes.js',
   './fonts/cinzel.woff2', './fonts/alegreya.woff2',
   './icons/icon.svg', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
 ];

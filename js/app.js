@@ -15,10 +15,13 @@ import * as heros from './views/heros.js';
 import * as sacoche from './views/sacoche.js';
 import * as veillee from './views/veillee.js';
 import * as conseil from './views/conseil.js';
+import * as carte from './views/carte.js';
+import * as succes from './views/succes.js';
+import { STOPS } from './map.js';
 import { challengeTitle } from './views/jour.js';
 
-const VIEWS = { jour, cahier, livre, quetes, heros, sacoche };
-const ACTIONS = Object.assign({}, ...Object.values(VIEWS).map((v) => v.actions), veillee.actions, conseil.actions);
+const VIEWS = { jour, cahier, livre, quetes, heros, sacoche, succes };
+const ACTIONS = Object.assign({}, ...Object.values(VIEWS).map((v) => v.actions), veillee.actions, conseil.actions, carte.actions);
 
 const initial = location.hash.slice(1);
 app.tab = VIEWS[initial] ? initial : 'jour';
@@ -54,13 +57,15 @@ function celebrate(before, after, from) {
   if (d.courseUp && !d.questDone.includes('course')) lines.push(`🥾 Étape franchie : <b>${esc(QUESTS.course.stages[d.courseUp - 1].label)}</b><br><span class="small muted">Prochaine : ${esc(QUESTS.course.stages[d.courseUp]?.label || '')}</span>`);
   for (const q of d.questDone) lines.push(`🗺️ Quête accomplie : <b>${QUESTS[q].title}</b>`);
   for (const x of d.chapterDone) lines.push(x.q.enemy ? `⚔️ <b>${esc(x.q.enemy)}</b> est vaincu !` : `📖 Quête de chapitre : <b>${esc(x.q.title)}</b>`);
+  for (const i of d.newStops) lines.push(`🗺️ Nouvelle étape : <b>${esc(STOPS[i].name)}</b><br><span class="small">${esc(STOPS[i].desc)}</span>`);
+  for (const x of d.newTrophies) lines.push(`<span class="trophy-pop">${x.t.icon}</span><br>🏆 Succès : <b>${esc(x.t.name)}</b><br><span class="small muted">${esc(x.t.desc)}${x.xp ? ` · +${x.xp} XP` : ''}</span>`);
   for (const g of d.newGear) lines.push(`🎒 Nouvel équipement : <b>${GEAR.find((x) => x.id === g).name}</b>`);
   if (!lines.length && !d.rankUp) return;
   sfx.play('level');
   sparkles();
   showModal(`
-    ${d.rankUp ? `<div class="muted cinzel">Nouveau rang</div><h2>Tu deviens ${d.rankUp.name} !</h2>` : d.levelUps.length ? '<h2>Niveau supérieur !</h2>' : '<h2>Victoire !</h2>'}
-    <div>${avatarSvg(after, { big: true })}</div>
+    ${d.rankUp ? `<div class="muted cinzel">Nouveau rang</div><h2>Tu deviens ${d.rankUp.name} !</h2>` : d.levelUps.length ? '<h2>Niveau supérieur !</h2>' : d.newTrophies.length && lines.length === d.newTrophies.length ? '<h2>Succès débloqué !</h2>' : d.newStops.length ? '<h2>Le voyage avance !</h2>' : '<h2>Victoire !</h2>'}
+    ${d.newTrophies.length && !d.levelUps.length && !d.rankUp ? '' : `<div>${avatarSvg(after, { big: true })}</div>`}
     ${lines.map((l) => `<p style="margin:6px 0">${l}</p>`).join('')}`);
 }
 app.celebrateFn = celebrate;

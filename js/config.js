@@ -110,6 +110,37 @@ export const ELROND = {
   showDays: 7,             // l'ajustement s'affiche en haut de l'écran Jour pendant 7 jours
 };
 
+// ---------- Carte du voyage ----------
+// Pas cumulés nécessaires pour atteindre chaque étape (même ordre que js/map.js).
+// ~6 000 pas par jour → la Citadelle en environ six mois, au rythme des chapitres.
+export const MAP = {
+  stepsAt: [0, 15000, 40000, 80000, 130000, 190000, 260000, 340000, 430000, 530000, 640000, 760000, 900000, 1050000],
+};
+
+// ---------- Courbes (Mon héros) ----------
+export const CHARTS = {
+  days: 30,                // fenêtre des courbes
+  xpDays: 14,              // fenêtre du graphique d'XP
+};
+export const WEIGHT = {
+  min: 30, max: 250,       // saisie acceptée (kg) — une pesée par semaine seulement
+};
+
+// ---------- Succès ----------
+export const TROPHY = {
+  xp: 5,                   // XP symbolique par succès (hors plafond, ne valide pas un jour)
+  nightsBeforeMidnight: 7,
+  daysWithoutUber: 10,
+  journalPages: 20, journalWindow: 30,
+  cravings: 3,
+  steps: 100000,
+  mapStop: 3,              // index de l'étape « forêt » sur la carte
+  streak: 14,
+  habitChecks: 50,
+  energyDays: 7,
+  euros: 100,
+};
+
 // ---------- Réglages par défaut ----------
 export const DEFAULTS = {
   avgOrder: 20,            // € d'une commande Uber Eats moyenne

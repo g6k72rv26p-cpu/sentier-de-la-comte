@@ -1,5 +1,5 @@
 // Persistance localStorage + export/import JSON (avec migration des anciennes versions)
-import { newState, normalizeState, validateState, dayKey, SCHEMA } from './engine.js';
+import { newState, normalizeState, validateState, dayKey, compute, SCHEMA } from './engine.js';
 import { migrateV1 } from './migrate.js';
 
 export const KEY = 'sentier-comte-v1';          // clé historique, conservée
@@ -9,10 +9,16 @@ export const backupKey = (v) => `sentier-comte-backup-v${v || 1}`; // une copie 
 // Transforme n'importe quelle sauvegarde connue en état v2 valide.
 export function upgrade(s) {
   if (!s || s.app !== 'sentier-comte') return { error: 'Ce fichier ne vient pas de cette application.' };
-  if (!s.v || s.v === 1) return migrateV1(s);
-  const err = validateState(s);
-  if (err) return { error: err };
-  return { state: normalizeState(s) };
+  let r;
+  if (!s.v || s.v === 1) r = migrateV1(s);
+  else {
+    const err = validateState(s);
+    if (err) return { error: err };
+    r = { state: normalizeState(s) };
+  }
+  // Passage en v3 : les succès déjà mérités par l'historique s'affichent, sans XP (équilibre inchangé)
+  if (r.state && (s.v || 1) < 3) r.state.trophiesPre = compute(r.state).trophies.filter((x) => x.day).map((x) => x.t.id);
+  return r;
 }
 
 export function load() {

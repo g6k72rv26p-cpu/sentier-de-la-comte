@@ -1,12 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compute, newState, addDays, dayKey, activityStatus, validateState, diffDerived, stepsXp, weekKey, pickWeekly, chapterUnlock, weekStats } from '../js/engine.js';
-import { RULES, xpForLevel, STEPS, HABITS, JOURNAL, WEEKLY, GENTLE, COURSE } from '../js/config.js';
+import { RULES, xpForLevel, STEPS, HABITS, JOURNAL, WEEKLY, GENTLE, COURSE, MAP, TROPHY } from '../js/config.js';
 import { migrateV1 } from '../js/migrate.js';
 import { upgrade, parseImport } from '../js/store.js';
 import * as v1 from '../js/legacy/v1-engine.js';
 import { CHALLENGES, CHAPTERS } from '../js/chapters.js';
 import { stepsFromUrl, applySteps } from '../js/integrations.js';
+import { STOPS } from '../js/map.js';
+import { TROPHIES } from '../js/trophies.js';
 
 const D0 = '2026-01-05'; // un lundi
 let n = 0;
@@ -256,7 +258,7 @@ test('v3 · migration v2 → v3 : aucune perte, mêmes XP et série', () => {
   const v2 = JSON.parse(JSON.stringify({ ...s, v: 2 }));
   delete v2.v3Since; delete v2.energy; delete v2.fords; delete v2.veillee;
   const t = addDays(D0, 10);
-  const before = compute({ ...s }, t);
+  const before = compute({ ...s, v3Since: '9999-12-31' }, t); // = moteur v2 (aucun succès)
   const r = upgrade(v2);
   assert.equal(r.error, undefined);
   assert.equal(r.state.v, 3);
@@ -268,6 +270,12 @@ test('v3 · migration v2 → v3 : aucune perte, mêmes XP et série', () => {
   assert.equal(after.streak.current, before.streak.current);
   assert.equal(after.globalLevel, before.globalLevel);
   assert.equal(r.state.journal[D0].text, s.journal[D0].text);
+  // même le jour de la mise à jour, un succès déjà mérité ne rapporte pas d'XP
+  const today = dayKey();
+  const s2 = fresh(today); log(s2, today, 'marche15');
+  const r2 = upgrade(JSON.parse(JSON.stringify({ ...s2, v: 2, v3Since: undefined })));
+  assert.ok(r2.state.trophiesPre.includes('pierre'));
+  assert.equal(compute(r2.state, today).totalXp, 15);
 });
 
 test('v3 · le Gué : planifié à l’avance, un par semaine, garde la série, bonus Repos', () => {
@@ -361,4 +369,48 @@ test('v3 · Conseil d’Elrond : récap chiffré, ajustement affiché 7 jours, h
   assert.equal(d.days[sun].bySkill.sagesse, 5, '+5 XP Sagesse');
   assert.equal(compute(s, addDays(sun, 7)).adjust.text, 'Me coucher avant 23h');
   assert.equal(compute(s, addDays(sun, 8)).adjust, null, 'plus affiché après 7 jours');
+});
+
+test('v3 · carte : le héros avance avec les pas cumulés', () => {
+  const s = fresh();
+  s.steps[D0] = { n: 10000, ts: 1 };
+  s.steps[addDays(D0, 1)] = { n: 10000, ts: 1 };
+  let d = compute(s, addDays(D0, 1));
+  assert.equal(d.map.total, 20000);
+  assert.equal(d.map.idx, 1);
+  assert.equal(d.map.days[1], addDays(D0, 1));
+  assert.ok(d.map.t > 0 && d.map.t < 1);
+  assert.equal(STOPS.length, MAP.stepsAt.length, 'une étape par seuil');
+  for (const st of STOPS) assert.ok(st.ch < CHAPTERS.length, 'chaque étape appartient à un chapitre');
+  s.steps[addDays(D0, 2)] = { n: 2e6, ts: 1 };
+  d = compute(s, addDays(D0, 2));
+  assert.ok(d.map.done && d.map.idx === STOPS.length - 1);
+});
+
+test('v3 · succès : ~15, débloqués avec XP symbolique (sans valider de jour), pas d’XP rétroactive', () => {
+  assert.ok(TROPHIES.length >= 15);
+  const s = fresh();
+  s.v3Since = D0;
+  for (let i = 0; i < 3; i++) log(s, D0, 'veillee');
+  let d = compute(s, D0);
+  const t3 = d.trophies.find((x) => x.t.id === 'envies');
+  assert.equal(t3.day, D0);
+  assert.equal(d.granted['succes:envies'], TROPHY.xp);
+  // une journée sans action, mais avec un succès, n'est pas validée par l'XP du succès
+  const s2 = fresh(); s2.v3Since = D0;
+  s2.energy = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [addDays(D0, i), 3]));
+  d = compute(s2, addDays(D0, 6));
+  assert.equal(d.trophies.find((x) => x.t.id === 'energie').day, addDays(D0, 6));
+  assert.ok(!d.validated.has(addDays(D0, 6)), 'XP de succès ≠ jour validé');
+  // succès mérité avant la v3 : affiché, sans XP
+  s.v3Since = addDays(D0, 10);
+  d = compute(s, addDays(D0, 10));
+  assert.equal(d.trophies.find((x) => x.t.id === 'envies').xp, 0);
+  assert.equal(d.granted['succes:envies'], undefined);
+  // série de 7 nuits avant minuit
+  const s3 = fresh(); s3.v3Since = D0;
+  for (let i = 0; i < 7; i++) s3.sleep[addDays(D0, i)] = { bed: i === 3 ? '00:00' : '23:40' };
+  assert.equal(compute(s3, addDays(D0, 6)).trophies.find((x) => x.t.id === 'minuit').day, addDays(D0, 6));
+  s3.sleep[addDays(D0, 3)].bed = '00:30';
+  assert.equal(compute(s3, addDays(D0, 6)).trophies.find((x) => x.t.id === 'minuit').day, null);
 });

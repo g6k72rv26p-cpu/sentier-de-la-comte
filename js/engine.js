@@ -1,6 +1,7 @@
 // Moteur de jeu v2 : fonctions pures, sans DOM. Tout l'état « dérivé »
 // (niveaux, séries, quêtes, défis, chapitres) est recalculé depuis les données brutes.
-import { RULES, STEPS, HABITS, JOURNAL, WEEKLY, CHAPTERS_CFG, GENTLE, DEFAULTS, GUE, COURSE, ELROND, xpForLevel } from './config.js';
+import { RULES, STEPS, HABITS, JOURNAL, WEEKLY, CHAPTERS_CFG, GENTLE, DEFAULTS, GUE, COURSE, ELROND, MAP, TROPHY, xpForLevel } from './config.js';
+import { TROPHIES } from './trophies.js';
 import { ACTIVITIES, QUESTS, SKILLS, RANKS, GEAR, DEFAULT_HABITS } from './data.js';
 import { CHAPTERS, CHALLENGES } from './chapters.js';
 
@@ -89,9 +90,11 @@ export function newState(today = dayKey()) {
     badDays: {},                   // day -> true
     energy: {},                    // day -> 1..5 (0 = passé)
     fords: {},                     // day -> {plannedOn, ts}  (Le Gué)
+    weights: {},                   // lundi -> {kg, day, ts}  (une pesée par semaine)
     councils: {},                  // lundi de la semaine -> {day, ts, worked, stuck, adjust, stats}
     veillee: null,                 // compte à rebours en cours {start, action, day}
     course: { backs: [], restUntil: null }, // reprise de la course : retours en arrière, pause repos
+    trophiesPre: [],               // succès déjà mérités au passage en v3 (affichés sans XP)
     memorySeen: '',                // AAAA-MM du dernier « il y a un mois »
     legacy: null,                  // infos de migration v1
     settings: { sound: false, avgOrder: DEFAULTS.avgOrder, bedtime: DEFAULTS.bedtime },
@@ -107,7 +110,7 @@ export function validateState(s) {
   for (const e of s.entries) {
     if (!e || typeof e.day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(e.day) || !ACT[e.act]) return 'Une entrée du journal est invalide.';
   }
-  for (const k of ['steps', 'habitChecks', 'sleep', 'journal', 'bilans', 'energy', 'fords', 'councils']) if (s[k] !== undefined && !isObj(s[k])) return `Section « ${k} » invalide.`;
+  for (const k of ['steps', 'habitChecks', 'sleep', 'journal', 'bilans', 'energy', 'fords', 'councils', 'weights']) if (s[k] !== undefined && !isObj(s[k])) return `Section « ${k} » invalide.`;
   if (s.habits !== undefined && !Array.isArray(s.habits)) return 'Liste d’habitudes invalide.';
   return null;
 }
@@ -115,11 +118,12 @@ export function validateState(s) {
 export function normalizeState(s) {
   const base = newState(s.createdAt || dayKey());
   const out = { ...base, ...s, v: SCHEMA };
-  for (const k of ['bilans', 'steps', 'habitChecks', 'sleep', 'journal', 'weeks', 'manualDone', 'recapSeen', 'badDays', 'energy', 'fords', 'councils']) out[k] = isObj(s[k]) ? s[k] : {};
+  for (const k of ['bilans', 'steps', 'habitChecks', 'sleep', 'journal', 'weeks', 'manualDone', 'recapSeen', 'badDays', 'energy', 'fords', 'councils', 'weights']) out[k] = isObj(s[k]) ? s[k] : {};
   out.habits = Array.isArray(s.habits) ? s.habits : base.habits;
   out.v2Since = s.v2Since || out.createdAt;
   out.v3Since = s.v3Since || (s.v >= 3 ? out.createdAt : dayKey()); // passage en v3 : aujourd'hui
   if (!isObj(out.veillee) || !Number.isFinite(out.veillee.start)) out.veillee = null;
+  out.trophiesPre = Array.isArray(s.trophiesPre) ? s.trophiesPre : [];
   const c = isObj(s.course) ? s.course : {};
   out.course = { backs: Array.isArray(c.backs) ? c.backs : [], restUntil: typeof c.restUntil === 'string' ? c.restUntil : null };
   out.seed = Number.isFinite(s.seed) ? s.seed : base.seed;
@@ -235,6 +239,60 @@ export function chapterUnlock(state, i) {
   return i === 0 ? epoch : addMonths(epoch, i);
 }
 
+// ---------- Simulation jour par jour (plafonds, jours validés, montées de niveau) ----------
+function simulate(events, start, today) {
+  events = events.slice().sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.ts - b.ts));
+  const byDay = new Map();
+  for (const e of events) { if (!byDay.has(e.day)) byDay.set(e.day, []); byDay.get(e.day).push(e); }
+
+  const skills = Object.fromEntries(SKILLS.map((s) => [s.id, { level: 1, xp: 0 }]));
+  const validated = new Set();
+  const days = {};
+  const granted = {};
+  const levelUps = [];
+  const cumulative = [];
+  let totalXp = 0;
+
+  const gateCount = (day) => { let n = 0; for (let i = 0; i < RULES.gateWindow; i++) if (validated.has(addDays(day, -i))) n++; return n; };
+  const tryLevels = (day) => {
+    const gateOk = gateCount(day) >= RULES.gateDays;
+    for (const s of SKILLS) {
+      const sk = skills[s.id];
+      while (sk.level < RULES.maxSkillLevel && sk.xp >= xpForLevel(sk.level)) {
+        if (!gateOk) { sk.xp = xpForLevel(sk.level); break; } // barre pleine, pas de report
+        sk.xp -= xpForLevel(sk.level);
+        sk.level++;
+        levelUps.push({ day, skill: s.id, level: sk.level });
+      }
+      if (sk.level >= RULES.maxSkillLevel) sk.xp = 0;
+    }
+  };
+
+  for (let d = start; d <= today; d = addDays(d, 1)) {
+    const day = { xp: 0, bonus: 0, nv: 0, bySkill: {}, count: {}, events: [], validates: false };
+    days[d] = day;
+    for (const e of byDay.get(d) || []) {
+      const c = day.count[e.act] || 0;
+      const skillXp = day.bySkill[e.skill] || 0;
+      let g = 0;
+      if (e.capExempt) g = e.xp;
+      else if (c < e.perDay) g = Math.max(0, Math.min(e.xp, RULES.skillDailyCap - skillXp, RULES.globalDailyCap - day.xp));
+      day.count[e.act] = c + 1;
+      if (e.bonus) { day.bonus += g; if (e.noValidate) day.nv += g; }
+      else { day.xp += g; if (!e.capExempt) day.bySkill[e.skill] = skillXp + g; }
+      if (e.validates) day.validates = true;
+      granted[e.id] = g;
+      day.events.push(e);
+      skills[e.skill].xp += g;
+      totalXp += g;
+      if (day.xp + day.bonus - day.nv >= RULES.validDayXp || day.validates) validated.add(d);
+      tryLevels(d);
+    }
+    cumulative.push({ day: d, xp: totalXp, dayXp: day.xp + day.bonus });
+  }
+  return { skills, validated, days, granted, levelUps, cumulative, totalXp, gateCount };
+}
+
 // ---------- Simulation ----------
 export function compute(state, today = dayKey()) {
   let events = buildEvents(state, today);
@@ -271,68 +329,23 @@ export function compute(state, today = dayKey()) {
   for (const c of chapters) for (const x of c.quests) {
     if (x.doneDay) bonus.push({ id: 'chap:' + x.q.id, day: x.doneDay, ts: BONUS_TS, act: 'chapitre', skill: x.q.skill, xp: CHAPTERS_CFG.questBonusXp, perDay: Infinity, capExempt: true, bonus: true, label: x.q.title });
   }
-  events = events.concat(bonus);
-
-  // Tri chronologique
-  events.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.ts - b.ts));
+    events = events.concat(bonus);
   let start = state.createdAt || today;
-  if (events.length && events[0].day < start) start = events[0].day;
+  for (const e of events) if (e.day < start) start = e.day;
   if (today < start) start = today;
-  const byDay = new Map();
-  for (const e of events) { if (!byDay.has(e.day)) byDay.set(e.day, []); byDay.get(e.day).push(e); }
 
-  const skills = Object.fromEntries(SKILLS.map((s) => [s.id, { level: 1, xp: 0 }]));
-  const validated = new Set();
-  const days = {};
-  const granted = {};
-  const levelUps = [];
-  const cumulative = [];
-  let totalXp = 0;
-
-  const gateCount = (day) => { let n = 0; for (let i = 0; i < RULES.gateWindow; i++) if (validated.has(addDays(day, -i))) n++; return n; };
-  const tryLevels = (day) => {
-    const gateOk = gateCount(day) >= RULES.gateDays;
-    for (const s of SKILLS) {
-      const sk = skills[s.id];
-      while (sk.level < RULES.maxSkillLevel && sk.xp >= xpForLevel(sk.level)) {
-        if (!gateOk) { sk.xp = xpForLevel(sk.level); break; } // barre pleine, pas de report
-        sk.xp -= xpForLevel(sk.level);
-        sk.level++;
-        levelUps.push({ day, skill: s.id, level: sk.level });
-      }
-      if (sk.level >= RULES.maxSkillLevel) sk.xp = 0;
-    }
-  };
-
-  for (let d = start; d <= today; d = addDays(d, 1)) {
-    const day = { xp: 0, bonus: 0, bySkill: {}, count: {}, events: [], validates: false };
-    days[d] = day;
-    for (const e of byDay.get(d) || []) {
-      const c = day.count[e.act] || 0;
-      const skillXp = day.bySkill[e.skill] || 0;
-      let g = 0;
-      if (e.capExempt) g = e.xp;
-      else if (c < e.perDay) g = Math.max(0, Math.min(e.xp, RULES.skillDailyCap - skillXp, RULES.globalDailyCap - day.xp));
-      day.count[e.act] = c + 1;
-      if (e.bonus) day.bonus += g;
-      else { day.xp += g; if (!e.capExempt) day.bySkill[e.skill] = skillXp + g; }
-      if (e.validates) day.validates = true;
-      granted[e.id] = g;
-      day.events.push(e);
-      skills[e.skill].xp += g;
-      totalXp += g;
-      if (day.xp + day.bonus >= RULES.validDayXp || day.validates) validated.add(d);
-      tryLevels(d);
-    }
-    cumulative.push({ day: d, xp: totalXp, dayXp: day.xp + day.bonus });
-  }
+  // 1re passe : la simulation sans les succès
+  let sim = simulate(events, start, today);
+  const { validated } = sim;
 
   // ---- Série & nuits à l'auberge ----
   let streak = 0, best = 0, inn = RULES.innStart;
   const innDays = new Set();
   const breaks = [];
+  const streakReach = {}; // longueur de série → premier jour atteint
   for (let d = start; d < today; d = addDays(d, 1)) {
     if (validated.has(d)) {
+      if (!streakReach[streak + 1]) streakReach[streak + 1] = d;
       streak++;
       if (streak % RULES.innEvery === 0) inn = Math.min(RULES.innMax, inn + 1);
     } else if (inn > 0) {
@@ -345,7 +358,7 @@ export function compute(state, today = dayKey()) {
   }
   const todayValid = validated.has(today);
   let current = streak;
-  if (todayValid) { current++; if (current % RULES.innEvery === 0) inn = Math.min(RULES.innMax, inn + 1); }
+  if (todayValid) { current++; if (!streakReach[current]) streakReach[current] = today; if (current % RULES.innEvery === 0) inn = Math.min(RULES.innMax, inn + 1); }
   best = Math.max(best, current);
 
   // ---- Plan de reprise de la course ----
@@ -354,6 +367,39 @@ export function compute(state, today = dayKey()) {
 
   // ---- Euros économisés ----
   const earned = entries.reduce((s, e) => s + (Number(e.euros) || 0), 0);
+
+  // ---- Carte du voyage ----
+  const map = mapProgress(state, today);
+
+  // ---- Succès : jour où chacun est mérité ; XP symbolique seulement après le passage en v3 ----
+  const v3 = state.v3Since || state.createdAt;
+  const allDays = Object.keys(sim.days);
+  const byDayPairs = (obj, f) => Object.keys(obj).filter((d) => d <= today).sort().map((d) => [d, f(obj[d])]);
+  const tctx = {
+    allDays, validated, bilans: state.bilans, course: quests.course,
+    validatedDays: allDays.filter((d) => validated.has(d)),
+    bedBeforeMidnight: (d) => { const b = state.sleep[d]?.bed; return !!b && bedMin(b) <= 1440; },
+    journalMonth: (() => { const ds = Object.keys(state.journal).filter((d) => d <= today && journalCounts(state.journal[d])).sort();
+      for (let i = TROPHY.journalPages - 1; i < ds.length; i++) if (daysBetween(ds[i - TROPHY.journalPages + 1], ds[i]) < TROPHY.journalWindow) return ds[i];
+      return null; })(),
+    cravingDays: entries.filter((e) => e.act === 'veillee' || e.act === 'envie').map((e) => e.day).sort(),
+    fordDays: validFords(state).filter((d) => d <= today),
+    councilDays: Object.values(state.councils || {}).map((c) => c?.day).filter((d) => d && d <= today).sort(),
+    stepPairs: byDayPairs(state.steps, (v) => Number(v?.n) || 0),
+    mapDays: map.days,
+    streakDay: (n) => streakReach[n] || null,
+    weekFullDays: weekly.filter((w) => w.full).map((w) => w.fullDay).sort(),
+    chapterDays: chapters.filter((c) => c.done).map((c) => c.quests.map((x) => x.doneDay).sort().at(-1)).sort(),
+    checkPairs: byDayPairs(state.habitChecks, (v) => Object.values(v || {}).filter(Boolean).length),
+    energyDays: Object.keys(state.energy || {}).filter((d) => d <= today && state.energy[d] > 0).sort(),
+    euroPairs: entries.filter((e) => e.euros).map((e) => [e.day, Number(e.euros) || 0]).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+  };
+  const pre = new Set(state.trophiesPre || []);
+  const trophies = TROPHIES.map((t) => { const day = t.when(tctx); return { t, day: day && day <= today ? day : null, xp: day && day >= v3 && !pre.has(t.id) ? TROPHY.xp : 0 }; });
+  const trophyEvents = trophies.filter((x) => x.day && x.xp).map((x) => ({ id: 'succes:' + x.t.id, day: x.day, ts: BONUS_TS, act: 'succes', skill: x.t.skill, xp: x.xp, perDay: Infinity, capExempt: true, bonus: true, noValidate: true, label: x.t.name }));
+  // 2e passe : avec l'XP des succès (qui ne change jamais les jours validés, donc ni la série ni les succès)
+  if (trophyEvents.length) sim = simulate(events.concat(trophyEvents), start, today);
+  const { skills, days, granted, levelUps, cumulative, totalXp, gateCount } = sim;
 
   // ---- Niveau global, rang, équipement ----
   const legacyBonus = Number(state.legacy?.globalBonus) || 0;
@@ -414,6 +460,7 @@ export function compute(state, today = dayKey()) {
     memory, gentle, missed,
     energy: state.energy[today] ?? null,
     adjust: currentAdjust(state, today),
+    map, trophies,
     cravings: entries.filter((e) => e.act === 'veillee' || e.act === 'envie').length,
     ford: fordStatus(state, today),
     badDay: !!state.badDays[today],
@@ -450,6 +497,20 @@ export function courseProgress(state, entries, today) {
     .sort((x, y) => (x.day < y.day ? 1 : -1))[0] || null;
   const restUntil = state.course?.restUntil && state.course.restUntil >= today ? state.course.restUntil : null;
   return { stage, total: stages.length, complete: stage >= stages.length, progress, needs, stageDays, pending, lastPain, restUntil };
+}
+
+// Carte : position du héros selon les pas cumulés
+export function mapProgress(state, today) {
+  const at = MAP.stepsAt;
+  const pairs = Object.keys(state.steps || {}).filter((d) => d <= today).sort().map((d) => [d, Number(state.steps[d]?.n) || 0]);
+  const days = at.map((n) => (n === 0 ? (state.createdAt || today) : null));
+  let total = 0;
+  for (const [d, n] of pairs) { total += n; at.forEach((a, i) => { if (!days[i] && total >= a) days[i] = d; }); }
+  let idx = 0;
+  while (idx + 1 < at.length && total >= at[idx + 1]) idx++;
+  const done = idx >= at.length - 1;
+  const t = done ? 1 : (total - at[idx]) / (at[idx + 1] - at[idx]);
+  return { total, idx, t, done, next: done ? null : idx + 1, toNext: done ? 0 : at[idx + 1] - total, days };
 }
 
 // Conseil d'Elrond : l'ajustement choisi reste affiché ELROND.showDays jours
@@ -527,6 +588,8 @@ export function diffDerived(before, after) {
     courseUp: after.quests.course.stage > before.quests.course.stage ? after.quests.course.stage : null,
     challengesDone: after.weekly.flatMap((w) => w.items).filter((x) => x.doneDay && !wb.has(x.key)),
     chapterDone: after.chapters.flatMap((c) => c.quests).filter((x) => x.doneDay && !cb.has(x.q.id)),
+    newStops: after.map.idx > before.map.idx ? Array.from({ length: after.map.idx - before.map.idx }, (_, i) => before.map.idx + 1 + i) : [],
+    newTrophies: after.trophies.filter((x, i) => x.day && !before.trophies[i]?.day),
   };
 }
 

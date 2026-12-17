@@ -65,6 +65,7 @@ export const ACTIVITIES = [
   { id: 'pas',         skill: 'endurance', label: 'Pas du jour',            synthetic: true },
   { id: 'habit',       skill: 'volonte',   label: 'Case du cahier',         synthetic: true },
   { id: 'livre',       skill: 'sagesse',   label: 'Page du Livre Rouge',    synthetic: true },
+  { id: 'succes',      skill: 'volonte',   label: 'Succès',                 synthetic: true, capExempt: true },
   { id: 'conseil',     skill: 'sagesse',   label: 'Conseil d’Elrond',       synthetic: true },
   { id: 'gue',         skill: 'repos',     label: 'Jour du Gué (repos planifié)', synthetic: true, validates: true },
   { id: 'defi',        skill: 'volonte',   label: 'Défi de la semaine',     synthetic: true, capExempt: true },

@@ -51,6 +51,15 @@ await page.click('[data-tab="livre"]');
 await page.fill('textarea', 'Page de test hors ligne : le Livre Rouge doit être exporté.');
 await page.click('[data-action="seal"]');
 await page.waitForTimeout(300);
+// Données v3 : énergie, Gué, pesée, Conseil, retour d'étape de course
+await page.evaluate(() => {
+  const s = window.__sentier.state, t = window.__sentier.derived.today;
+  s.energy[t] = 4; s.fords['2099-01-07'] = { plannedOn: t, ts: 1 }; s.weights['2099-01-05'] = { kg: 75.5, day: t, ts: 1 };
+  s.councils['2099-01-05'] = { day: t, ts: 1, worked: 'a', stuck: 'b', adjust: 'Marcher après le déjeuner' };
+  s.course.backs.push({ day: t, ts: 1 });
+  localStorage.setItem('sentier-comte-v1', JSON.stringify(s));
+});
+await page.reload(); await page.waitForSelector('#view > *');
 
 // Export
 await page.click('[data-action="settings"]');
@@ -60,6 +69,7 @@ await dl.saveAs(file);
 const data = JSON.parse(fs.readFileSync(file, 'utf8'));
 check(data.app === 'sentier-comte' && data.v === 3 && data.entries.length === 2, 'export JSON complet');
 check(Object.values(data.journal || {}).some((p) => p.text.startsWith('Page de test')), 'le Livre Rouge est dans l’export');
+check(Object.keys(data.energy).length === 1 && data.fords['2099-01-07'] && data.weights['2099-01-05'].kg === 75.5 && data.councils['2099-01-05'].adjust && data.course.backs.length === 1, 'export : énergie, Gué, pesées, Conseils, plan de course');
 
 // Effacer puis importer
 await page.evaluate(() => localStorage.clear());
@@ -70,6 +80,7 @@ await page.setInputFiles('#importFile', file);
 await page.waitForTimeout(500);
 check((await page.evaluate(() => window.__sentier.state.entries.length)) === 2, 'import : progression restaurée');
 check((await page.evaluate(() => Object.keys(window.__sentier.state.journal).length)) === 1, 'import : Livre Rouge restauré');
+check(await page.evaluate(() => { const s = window.__sentier.state; return s.weights['2099-01-05']?.kg === 75.5 && !!s.councils['2099-01-05'] && Object.keys(s.energy).length === 1 && !!s.fords['2099-01-07'] && s.course.backs.length === 1; }), 'import : données v3 restaurées');
 
 // Import d'un mauvais fichier
 fs.writeFileSync(`${OUT}/bad.json`, '{"foo":1}');

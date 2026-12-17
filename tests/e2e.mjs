@@ -17,6 +17,8 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push('JS: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 page.on('dialog', (d) => d.accept());
+// Les succès (v3) peuvent surgir pendant n'importe quel parcours : on referme leur fenêtre avant de continuer.
+await page.addLocatorHandler(page.locator('#modal:not([hidden]) .trophy-pop').first(), async () => { await page.click('#modal [data-action="close-modal"]'); });
 
 const shot = async (n, full = false) => { await page.waitForTimeout(650); await page.screenshot({ path: `${OUT}/${n}.png`, fullPage: full }); };
 const settle = () => page.waitForTimeout(300);
@@ -28,7 +30,7 @@ const fresh = async (tab = 'jour') => {
   await page.reload();
   await page.waitForSelector('#view > *');
 };
-const closeModal = async () => { if (await page.locator('#modal:not([hidden])').count()) await page.click('[data-action="close-modal"]'); };
+const closeModal = async () => { if (await page.locator('#modal:not([hidden])').count()) await page.click('#modal:not([hidden]) [data-action="close-modal"]', { timeout: 3000 }).catch(() => {}); };
 
 await page.goto(URL);
 
@@ -217,7 +219,8 @@ if (ONLY.includes('567')) {
   await page.click('[data-skill="volonte"]'); await page.click('[data-act="uber"]'); await settle();
   d = await D();
   check(!!d.weekCur.items.find((x) => x.ch.id === 'd22').doneDay, 'défi automatique « résister 2 fois » validé');
-  check(d.todayBonus === 20, `bonus de défis (+${d.todayBonus})`);
+  const defiBonus = await page.evaluate(() => { const D = window.__sentier.derived; return D.days[D.today].events.filter((e) => e.act === 'defi').reduce((n, e) => n + D.granted[e.id], 0); });
+  check(defiBonus === 20, `bonus de défis (+${defiBonus})`);
   // Récap
   await page.evaluate((wk) => {
     const s = JSON.parse(localStorage.getItem('sentier-comte-v1'));
@@ -489,6 +492,77 @@ if (ONLY.includes('v3-6')) {
   await page.click('[data-tab="jour"]'); await settle();
   check(await page.locator('.card.adjust').count() === 0, 'plus affiché après 7 jours');
   await page.clock.setFixedTime(new Date());
+}
+
+// ================================================================ v3 · ÉTAPES 7-8-9 (carte, courbes, succès)
+if (ONLY.includes('v3-789')) {
+  console.log('\n— v3 étapes 7-8-9 : carte, courbes, succès');
+  await fresh('quetes');
+  check(await page.locator('.carte svg.map').count() === 1, 'carte SVG affichée dans Quêtes');
+  check(await page.locator('.map .stop').count() >= 12, 'étapes nommées sur la carte');
+  check(await page.locator('.chapter .map-link').count() === 1, 'lien chapitre ↔ carte');
+  check(await page.locator('.map .band.on').count() === 1, 'région du chapitre en cours mise en valeur');
+  const p0 = await page.locator('.hero-mk').getAttribute('transform');
+  await page.click('[data-tab="jour"]');
+  await page.click('.steps-row');
+  await page.fill('#sheetBody input[name=pas]', '9000');
+  await page.click('#sheetBody [type=submit]'); await settle();
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('sentier-comte-v1')); const t = window.__sentier.derived.today;
+    const back = (n) => { const [y, m, d] = t.split('-').map(Number); const x = new Date(y, m - 1, d - n, 12); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    s.createdAt = back(29); s.v3Since = back(29);
+    for (let i = 1; i < 30; i++) { const d = back(i); s.steps[d] = { n: 7000, ts: 1 }; if (i % 2) s.energy[d] = 1 + (i % 5); if (i < 9) s.sleep[d] = { bed: '23:20', wake: '07:00', dur: 460, q: 4 }; }
+    s.weights[back(14)] = { kg: 78.4, day: back(14), ts: 1 };
+    localStorage.setItem('sentier-comte-v1', JSON.stringify(s)); });
+  await page.reload(); await page.waitForSelector('#view > *'); await settle(); await closeModal();
+  await page.click('[data-tab="quetes"]'); await settle();
+  const p1 = await page.locator('.hero-mk').getAttribute('transform');
+  const d = await page.evaluate(() => window.__sentier.derived.map);
+  check(p0 !== p1 && d.total === 9000 + 29 * 7000 && d.idx >= 4, `le héros avance avec les pas cumulés (${d.total} pas, étape ${d.idx})`);
+  check(await page.locator('.map-info', { hasText: 'Prochaine étape' }).count() === 1, 'prochaine étape et pas restants');
+  await page.locator('.carte').screenshot({ path: `${OUT}/v3-789-a-carte.png` });
+  await page.locator('.map .stop.got').nth(2).click({ force: true }); await settle();
+  check((await page.locator('#sheetBody').innerText()).length > 100 && await page.locator('#sheetBody', { hasText: 'atteint le' }).count() === 1, 'description de l’étape atteinte');
+  await page.click('#sheetBody [data-action="close-sheet"]');
+  // Courbes
+  await page.click('[data-tab="heros"]'); await settle();
+  check(await page.locator('.seg button').count() === 5, 'bascule entre courbes : XP, pas, sommeil, énergie, poids');
+  for (const k of ['pas', 'sommeil', 'energie', 'poids']) {
+    await page.click(`[data-action="chart-kind"][data-k="${k}"]`); await settle();
+    check(await page.locator('svg.chart').count() === 1, `courbe « ${k} » sur 30 jours`);
+  }
+  check(await page.locator('.weight-form').count() === 1, 'saisie du poids (hebdomadaire)');
+  await page.fill('.weight-form input[name=kg]', '78,1'.replace(',', '.'));
+  await page.click('.weight-form [type=submit]'); await settle();
+  let st = await S();
+  check(Object.keys(st.weights).length === 2, 'une pesée par semaine');
+  await page.fill('.weight-form input[name=kg]', '77.9');
+  await page.click('.weight-form [type=submit]'); await settle();
+  st = await S();
+  check(Object.keys(st.weights).length === 2 && Object.values(st.weights).some((w) => w.kg === 77.9), 'corriger la pesée de la semaine (jamais de saisie quotidienne)');
+  check(await page.locator('.card', { hasText: 'pas une note' }).count() === 1, 'ton neutre, sans jugement');
+  await page.locator('.seg').locator('xpath=..').screenshot({ path: `${OUT}/v3-789-b-courbes.png` });
+  // Succès
+  await page.click('.trophy-link'); await settle();
+  const n = await page.locator('.trophy').count();
+  check(n >= 15, `page Succès : ${n} trophées`);
+  check(await page.locator('.trophy.locked').count() >= 1, 'succès cachés (surprises)');
+  await page.click('[data-action="go"][data-tab="heros"]'); await settle();
+  await page.click('[data-tab="jour"]'); await settle();
+  // 3 envies surmontées → succès avec animation et XP symbolique
+  await page.evaluate(() => { const s = window.__sentier.state; const t = window.__sentier.derived.today; for (let i = 0; i < 2; i++) s.entries.push({ id: 'vv' + i, ts: i, day: t, act: 'veillee', src: 'veillee' }); localStorage.setItem('sentier-comte-v1', JSON.stringify(s)); });
+  await page.reload(); await page.waitForSelector('#view > *'); await settle(); await closeModal();
+  await page.click('.veillee-btn'); await page.click('[data-action="veillee-start"][data-a="respir"]'); await settle();
+  await page.evaluate(() => { window.__sentier.state.veillee.start -= 10 * 60e3; });
+  await page.waitForTimeout(1300);
+  await page.click('[data-action="veillee-ok"]'); await settle();
+  check(await page.locator('#modal:not([hidden]) .trophy-pop').count() === 1, 'déblocage animé du succès « Trois bougies »');
+  await shot('v3-789-c-succes');
+  const dd = await page.evaluate(() => ({ g: window.__sentier.derived.granted['succes:envies'], t: window.__sentier.derived.trophies.find((x) => x.t.id === 'envies').day }));
+  check(dd.g === 5 && !!dd.t, 'XP symbolique (+5)');
+  await closeModal();
+  await page.click('#sheetBody [data-action="close-sheet"]');
+  await page.click('[data-tab="heros"]'); await page.click('.trophy-link'); await settle();
+  await shot('v3-789-d-page-succes', true);
 }
 
 await browser.close();

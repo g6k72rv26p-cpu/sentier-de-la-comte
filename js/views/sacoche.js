@@ -1,5 +1,5 @@
 // Écran « Sacoche » (réglages) : sons, montant Uber, heure de coucher, sauvegarde, règles.
-import { RULES, STEPS, HABITS, JOURNAL, WEEKLY, GENTLE } from '../config.js';
+import { RULES, STEPS, HABITS, JOURNAL, WEEKLY, GENTLE, VEILLEE, ENERGY, GUE, COURSE, ELROND, TROPHY } from '../config.js';
 import { app, commit, replaceState } from '../core.js';
 import { shareOrDownload, parseImport } from '../store.js';
 import { $, esc, euro, num, fmtDay, toast, openSheet, closeSheet } from '../ui.js';
@@ -7,7 +7,7 @@ import * as sfx from '../sfx.js';
 
 export function view() {
   const s = app.state, D = app.D;
-  const n = s.entries.length + Object.keys(s.steps).length + Object.keys(s.journal).length;
+  const n = s.entries.length + Object.keys(s.steps).length + Object.keys(s.journal).length + Object.keys(s.councils || {}).length + Object.keys(s.weights || {}).length;
   return `
   <section class="card">
     <h2>⚙️ Réglages</h2>
@@ -21,7 +21,7 @@ export function view() {
   </section>
   <section class="card">
     <h2>📜 Sauvegarde</h2>
-    <p class="small muted">Tes données restent sur ce téléphone. Exporte-les régulièrement (iCloud Drive, Fichiers…) : l’export contient tout, Livre Rouge et Cahier compris.</p>
+    <p class="small muted">Tes données restent sur ce téléphone. Exporte-les régulièrement (iCloud Drive, Fichiers…) : l’export contient tout : Livre Rouge, Cahier, énergie, pesées, Conseils, Gués…</p>
     <div class="stack">
       <button class="btn" data-action="export">📤 Exporter ma progression</button>
       <button class="btn alt" data-action="import">📥 Importer une sauvegarde</button>
@@ -40,6 +40,12 @@ export function view() {
       <li>Cahier : +${HABITS.xpPerCheck} XP par case (mêmes plafonds), jusqu’à ${HABITS.editableDays} jours en arrière.</li>
       <li>Livre Rouge : +${JOURNAL.xp} XP de Sagesse pour la page du jour (au moins ${JOURNAL.minChars} caractères).</li>
       <li>Défis de la semaine : ${WEEKLY.count} chaque lundi, +${WEEKLY.bonusXp} XP par défi relevé.</li>
+      <li>Veillée : ${VEILLEE.minutes} minutes tenues face à une envie = +${VEILLEE.xp} XP de Volonté. Craquer ne coûte jamais rien.</li>
+      <li>Énergie du matin à ${ENERGY.lightAt} ou moins : la version légère est proposée (une seule action garde la série).</li>
+      <li>Le Gué : ${GUE.perWeek} jour de repos par semaine, choisi à l’avance, garde la série et donne +${GUE.xp} XP de Repos.</li>
+      <li>Reprise de la course : on passe à l’étape suivante après assez de séances <b>sans douleur</b>. Une douleur : retour en arrière ou ${COURSE.restDays} jours de repos.</li>
+      <li>Conseil d’Elrond : le dimanche dès ${ELROND.fromHour} h, +${ELROND.xp} XP de Sagesse ; ton ajustement reste affiché ${ELROND.showDays} jours.</li>
+      <li>Succès : +${TROPHY.xp} XP symboliques chacun, hors plafond (ils ne valident jamais une journée).</li>
       <li>Jamais de trot deux jours de suite. Après 4 h du matin, c’est un nouveau jour.</li>
     </ul>
     <p class="small muted">Tous ces chiffres se règlent dans <code>js/config.js</code>.</p>
@@ -48,7 +54,7 @@ export function view() {
     <h2>Zone dangereuse</h2>
     <button class="btn alt small" data-action="reset">🗑️ Tout effacer et recommencer</button>
   </section>
-  <p class="center small muted">Sentier de la Comté · v2 · fonctionne hors ligne</p>`;
+  <p class="center small muted">Sentier de la Comté · v3 · fonctionne hors ligne</p>`;
 }
 
 function doImport(file) {
