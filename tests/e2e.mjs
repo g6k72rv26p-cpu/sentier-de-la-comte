@@ -20,7 +20,7 @@ page.on('dialog', (d) => d.accept());
 
 const shot = async (n, full = false) => { await page.waitForTimeout(650); await page.screenshot({ path: `${OUT}/${n}.png`, fullPage: full }); };
 const settle = () => page.waitForTimeout(300);
-const D = () => page.evaluate(() => { const d = window.__sentier.derived; return { today: d.today, todayXp: d.todayXp, totalXp: d.totalXp, globalLevel: d.globalLevel, skills: d.skills, streak: { current: d.streak.current }, euros: d.treasure.earned, gentle: d.gentle, badDay: d.badDay, miniDone: d.miniDone, validToday: d.validated.has(d.today), weekCur: d.weekCur, chapterIdx: d.chapterIdx, memory: d.memory }; });
+const D = () => page.evaluate(() => { const d = window.__sentier.derived; return { today: d.today, todayXp: d.todayXp, todayBonus: d.todayBonus, totalXp: d.totalXp, globalLevel: d.globalLevel, skills: d.skills, streak: { current: d.streak.current }, euros: d.treasure.earned, gentle: d.gentle, badDay: d.badDay, miniDone: d.miniDone, validToday: d.validated.has(d.today), weekCur: d.weekCur, chapterIdx: d.chapterIdx, memory: d.memory }; });
 const S = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__sentier.state)));
 const fresh = async (tab = 'jour') => {
   await page.goto(URL + '#' + tab);

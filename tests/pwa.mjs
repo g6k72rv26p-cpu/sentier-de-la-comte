@@ -46,13 +46,20 @@ await page.waitForTimeout(300);
 check((await page.evaluate(() => window.__sentier.derived.todayXp)) === 20, 'hors ligne : saisie possible');
 await ctx.setOffline(false);
 
+// Une page du Livre Rouge, pour vérifier qu'elle voyage dans l'export
+await page.click('[data-tab="livre"]');
+await page.fill('textarea', 'Page de test hors ligne : le Livre Rouge doit être exporté.');
+await page.click('[data-action="seal"]');
+await page.waitForTimeout(300);
+
 // Export
-await page.click('[data-tab="sacoche"]');
+await page.click('[data-action="settings"]');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-action="export"]')]);
 const file = `${OUT}/export.json`;
 await dl.saveAs(file);
 const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-check(data.app === 'sentier-comte' && data.entries.length === 2, 'export JSON complet');
+check(data.app === 'sentier-comte' && data.v === 2 && data.entries.length === 2, 'export JSON complet');
+check(Object.values(data.journal || {}).some((p) => p.text.startsWith('Page de test')), 'le Livre Rouge est dans l’export');
 
 // Effacer puis importer
 await page.evaluate(() => localStorage.clear());
@@ -62,6 +69,7 @@ page.on('dialog', (d) => d.accept());
 await page.setInputFiles('#importFile', file);
 await page.waitForTimeout(500);
 check((await page.evaluate(() => window.__sentier.state.entries.length)) === 2, 'import : progression restaurée');
+check((await page.evaluate(() => Object.keys(window.__sentier.state.journal).length)) === 1, 'import : Livre Rouge restauré');
 
 // Import d'un mauvais fichier
 fs.writeFileSync(`${OUT}/bad.json`, '{"foo":1}');

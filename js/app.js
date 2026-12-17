@@ -1,8 +1,8 @@
 // Point d'entrée : navigation, délégation d'événements, célébrations.
 import { SKILLS, SKILL, QUESTS, GEAR } from './data.js';
 import { RULES, WEEKLY } from './config.js';
-import { dayKey, addDays, keyToDate, diffDerived, compute } from './engine.js';
-import { requestPersistence } from './store.js';
+import { dayKey, addDays, keyToDate, diffDerived, compute, weekKey, pickWeekly } from './engine.js';
+import { requestPersistence, save } from './store.js';
 import { app, go } from './core.js';
 import { avatarSvg } from './avatar.js';
 import { $, esc, animateBars, showModal, toast, floatXp, sparkles, closeSheet } from './ui.js';
@@ -27,8 +27,7 @@ function render(enter = false) {
   const D = app.D;
   document.querySelectorAll('.tabbar button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === app.tab ? 'page' : 'false'));
   const bd = $('#badDayBtn');
-  bd.classList.toggle('on', D.badDay);
-  bd.textContent = D.badDay ? '☀️ Jour normal' : '🌧️ Mauvais jour';
+  if (bd) { bd.classList.toggle('on', D.badDay); bd.textContent = D.badDay ? '☀️ Jour normal' : '🌧️ Mauvais jour'; }
   const v = $('#view');
   v.classList.toggle('enter', enter);
   v.innerHTML = VIEWS[app.tab].view();
@@ -86,8 +85,14 @@ function maybeRecap() {
   if (prev && prev.ended && !s.recapSeen[prev.wk]) return quetes.showRecap(prev.wk);
 }
 
+// Fige le tirage des défis de la semaine (et enregistre un état tout neuf)
+function ensureWeek() {
+  const s = app.state, wk = weekKey(app.D.today);
+  if (!s.weeks[wk]) { s.weeks[wk] = { ids: pickWeekly(s.seed, wk) }; save(s); app.D = compute(s); }
+}
+
 function refreshDay() {
-  if (dayKey() !== app.D.today) { app.D = compute(app.state); app.ui.showFull = false; render(); maybeRecap(); }
+  if (dayKey() !== app.D.today) { app.D = compute(app.state); ensureWeek(); app.ui.showFull = false; render(); maybeRecap(); }
 }
 
 // ---------------------------------------------------------------- événements
@@ -120,12 +125,23 @@ document.addEventListener('change', (ev) => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
 setInterval(refreshDay, 60e3);
 
+ensureWeek();
 render(true);
 startupMoments();
 requestPersistence();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const hadController = !!navigator.serviceWorker.controller;
   addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e)));
+  // Une nouvelle version vient de s'installer : on propose de recharger (jamais de force)
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    const t = document.createElement('button');
+    t.className = 'toast update';
+    t.textContent = '✨ Nouvelle version du Sentier prête · toucher pour l’ouvrir';
+    t.onclick = () => location.reload();
+    $('#toasts').appendChild(t);
+  });
 }
 
 // Accès pour les tests

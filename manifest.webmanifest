@@ -6,7 +6,7 @@
   "start_url": "./#jour",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#f1e3c0",
   "theme_color": "#2b2116",
   "icons": [

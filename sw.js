@@ -1,16 +1,21 @@
 // Service worker : l'app entière est mise en cache pour fonctionner hors ligne.
 // Pense à incrémenter VERSION à chaque mise en ligne d'une nouvelle version.
-const VERSION = 'sentier-v1';
+const VERSION = 'sentier-v2';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/style.css',
-  './js/app.js', './js/data.js', './js/engine.js', './js/store.js', './js/avatar.js', './js/sfx.js',
+  './js/app.js', './js/core.js', './js/ui.js', './js/config.js', './js/data.js', './js/chapters.js',
+  './js/engine.js', './js/store.js', './js/migrate.js', './js/integrations.js', './js/avatar.js', './js/sfx.js',
+  './js/legacy/v1-engine.js', './js/legacy/v1-data.js',
+  './js/views/jour.js', './js/views/cahier.js', './js/views/livre.js', './js/views/quetes.js', './js/views/heros.js', './js/views/sacoche.js',
   './fonts/cinzel.woff2', './fonts/alegreya.woff2',
   './icons/icon.svg', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' contourne le cache HTTP du navigateur (GitHub Pages garde 10 min) :
+  // sans ça, une nouvelle version pourrait embarquer d'anciens fichiers.
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -28,7 +33,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.open(VERSION).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req)
+      const network = fetch(req, { cache: 'no-cache' })
         .then((res) => { if (res.ok) cache.put(req, res.clone()); return res; })
         .catch(() => null);
       if (cached) { e.waitUntil(network); return cached; }

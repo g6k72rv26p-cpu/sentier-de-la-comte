@@ -383,3 +383,5 @@ details summary { cursor: pointer; color: var(--ink-soft); }
 .hist { display: grid; gap: 2px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px dashed rgba(107,85,58,.3); padding: 8px 2px; }
 .hist span { font-size: 15px; color: var(--ink-soft); font-style: italic; }
 .history li.cur .hist b { color: var(--wax); }
+
+.toast.update { pointer-events: auto; animation: none; border: 1px solid var(--gold); font: inherit; font-size: 16px; }
