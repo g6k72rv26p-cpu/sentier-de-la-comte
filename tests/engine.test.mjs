@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compute, newState, addDays, dayKey, activityStatus, validateState, diffDerived, stepsXp, weekKey, pickWeekly, chapterUnlock, weekStats } from '../js/engine.js';
-import { RULES, xpForLevel, STEPS, HABITS, JOURNAL, WEEKLY, GENTLE } from '../js/config.js';
+import { RULES, xpForLevel, STEPS, HABITS, JOURNAL, WEEKLY, GENTLE, COURSE } from '../js/config.js';
 import { migrateV1 } from '../js/migrate.js';
 import { upgrade, parseImport } from '../js/store.js';
 import * as v1 from '../js/legacy/v1-engine.js';
@@ -294,4 +294,49 @@ test('v3 · veillée : XP de Volonté plafonnée, compteur d’envies, Uber avec
   assert.equal(d.cravings, 5);
   assert.equal(d.days[D0].bySkill.volonte, RULES.skillDailyCap);
   assert.equal(d.treasure.earned, 17.5);
+});
+
+test('v3 · reprise de la course : étapes, question douleur, retour en arrière, pause', () => {
+  const s = fresh();
+  s.v3Since = D0;
+  for (let i = 0; i < 6; i++) log(s, addDays(D0, i), 'marche15');
+  let t = addDays(D0, 6);
+  assert.equal(compute(s, t).quests.course.stage, 1, 'marche active validée');
+  // séance de trot sans réponse : ne compte pas encore, et la question est posée
+  log(s, t, 'alt12');
+  let d = compute(s, t);
+  assert.equal(d.quests.course.progress[1], 0);
+  assert.equal(d.quests.course.pending.act, 'alt12');
+  s.entries.at(-1).pain = 'non';
+  d = compute(s, t);
+  assert.equal(d.quests.course.progress[1], 1);
+  assert.equal(d.quests.course.pending, null);
+  // une douleur : la séance ne compte pas
+  log(s, addDays(t, 2), 'alt12', { pain: 'oui' });
+  d = compute(s, addDays(t, 2));
+  assert.equal(d.quests.course.progress[1], 1);
+  assert.equal(d.quests.course.lastPain.day, addDays(t, 2));
+  // retour à l'étape précédente
+  s.course.backs.push({ day: addDays(t, 2), ts: Date.now() });
+  d = compute(s, addDays(t, 3));
+  assert.equal(d.quests.course.stage, 0);
+  assert.equal(d.quests.course.progress[0], COURSE.needs[0] - COURSE.backRedo);
+  assert.equal(activityStatus(s, d, 'alt12').status, 'locked');
+  // pause repos
+  s.course.backs = [];
+  s.course.restUntil = addDays(t, 4);
+  d = compute(s, addDays(t, 4));
+  assert.equal(activityStatus(s, d, 'alt12').status, 'rest');
+  assert.equal(activityStatus(s, d, 'marche15').status, 'ok', 'la marche reste ouverte');
+  assert.equal(activityStatus(s, compute(s, addDays(t, 5)), 'alt12').status, 'ok');
+});
+
+test('v3 · reprise de la course : les séances d’avant la mise à jour comptent toujours', () => {
+  const s = fresh();
+  for (let i = 0; i < 6; i++) log(s, addDays(D0, i * 2), 'marche10');
+  for (let i = 0; i < 6; i++) log(s, addDays(D0, 12 + i * 2), 'alt12');
+  s.v3Since = addDays(D0, 40);
+  const d = compute(s, addDays(D0, 40));
+  assert.equal(d.quests.course.stage, 2);
+  assert.equal(d.quests.course.pending, null);
 });

@@ -349,7 +349,7 @@ details summary { cursor: pointer; color: var(--ink-soft); }
 .scell:not([disabled]):empty { background: rgba(255,255,255,.6); outline: 1px dashed rgba(107,85,58,.25); }
 .scell[disabled] { opacity: .7; }
 .grid tr.dur .scell { font-size: 11px; color: #4b4a7a; }
-.q { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-style: normal; color: #fff; font-size: 12px; }
+i.q { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-style: normal; color: #fff; font-size: 12px; }
 .q1 { background: #8a2b1f; } .q2 { background: #b0602f; } .q3 { background: #b8862b; } .q4 { background: #6a8a3a; } .q5 { background: #3d6b3a; }
 .qual { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 6px 0 2px; }
 .qbtn { min-height: 48px; border-radius: 12px; border: 1px solid var(--edge); background: #fffaf0; font-size: 20px; font-weight: 800; }
@@ -431,3 +431,10 @@ details summary { cursor: pointer; color: var(--ink-soft); }
 .ford-days button:disabled { opacity: .35; }
 .week .dot.gue { background: #3d6e8a; color: #fff; border-color: #2c5268; }
 h3.small { margin: 10px 0 0; font-size: 14px; }
+
+/* ---------- v3 : reprise de la course ---------- */
+.quest-steps li.phase { display: block; padding: 8px 0 0; border: 0; font-family: 'Cinzel', serif; font-weight: 800; font-size: 13px; color: var(--ink-soft); letter-spacing: .04em; }
+.warmup { background: rgba(184,134,43,.12); border-left: 3px solid var(--gold); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.warmup.rest { background: rgba(75,74,122,.12); border-left-color: #4b4a7a; }
+.medical { border-top: 1px dashed var(--edge); padding-top: 8px; margin-top: 10px; }
+.pain-card { border-color: #8a3324; }

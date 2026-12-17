@@ -3,7 +3,7 @@
 
 // Les chiffres d'équilibrage vivent dans config.js (ré-exportés ici pour compatibilité).
 export { RULES, xpForLevel } from './config.js';
-import { GENTLE, VEILLEE } from './config.js';
+import { GENTLE, VEILLEE, COURSE } from './config.js';
 
 export const SKILLS = [
   { id: 'endurance', name: 'Endurance', icon: '🥾', color: '#7a5a2b', desc: 'Marche, trot, course' },
@@ -27,6 +27,8 @@ export const ACTIVITIES = [
   { id: 'alt21',     skill: 'endurance', label: 'Trot 2′ / marche 1′ (12 min)', xp: 18, perDay: 1, stage: 2, trot: true },
   { id: 'trot10',    skill: 'endurance', label: 'Trot continu 10 min',         xp: 20, perDay: 1, stage: 3, trot: true },
   { id: 'course15',  skill: 'endurance', label: 'Course 15 min',               xp: 20, perDay: 1, stage: 4, trot: true },
+  { id: 'course20',  skill: 'endurance', label: 'Course 20 min',               xp: 20, perDay: 1, stage: 5, trot: true },
+  { id: 'course30',  skill: 'endurance', label: 'Course 30 min',               xp: 20, perDay: 1, stage: 6, trot: true },
   // Force
   { id: 'mobilite',  skill: 'force', label: 'Mobilité 5 min',              xp: 5,  perDay: 1 },
   { id: 'gainage',   skill: 'force', label: 'Gainage 5 min',               xp: 10, perDay: 1 },
@@ -70,19 +72,25 @@ export const ACTIVITIES = [
   { id: 'legacy_nage', skill: 'endurance', label: 'Héritage de la Nage',    synthetic: true, capExempt: true, storedXp: true },
 ];
 
+// Plan de reprise de la course. Le nombre de séances par étape est dans config.js (COURSE.needs).
 export const QUESTS = {
   course: {
     id: 'course',
     title: 'Reprise de la course',
     skill: 'endurance',
-    intro: 'Ton cœur se souvient de la course, tes tendons ont oublié. On remonte doucement : jamais de trot deux jours de suite.',
+    intro: 'Ton cœur se souvient de la course, tes tendons ont oublié. On remonte doucement, une étape après l’autre, et jamais de trot deux jours de suite. On ne passe à l’étape suivante que sans douleur.',
+    warmup: 'Avant : 5 min de marche rapide et quelques cercles de chevilles et de hanches. Après : 5 min d’étirements doux (mollets, cuisses, fessiers), sans forcer.',
+    medical: 'Ce plan est indicatif et ne remplace pas un avis médical. Une douleur qui dure plus de quelques jours, qui revient à chaque séance, ou qui est vive ou gonflée : consulte un médecin ou un kiné.',
     stages: [
-      { activity: 'marche10', alt: ['marche15'], need: 6, label: 'Marcher : 6 sorties de marche' },
-      { activity: 'alt12', need: 6, label: 'Alterner : 6 × (trot 1′ / marche 2′)' },
-      { activity: 'alt21', need: 6, label: 'Alterner : 6 × (trot 2′ / marche 1′)' },
-      { activity: 'trot10', need: 4, label: 'Trotter : 4 × 10 min de trot continu' },
+      { phase: 'Marche active',     acts: ['marche15', 'marche10'], label: 'Marche active : 15 min d’un bon pas' },
+      { phase: 'Alternance',        acts: ['alt12'],    label: 'Trot 1′ / marche 2′ (12 min)' },
+      { phase: 'Alternance',        acts: ['alt21'],    label: 'Trot 2′ / marche 1′ (12 min)' },
+      { phase: 'Trot continu',      acts: ['trot10'],   label: 'Trot continu 10 min' },
+      { phase: 'Durée croissante',  acts: ['course15'], label: 'Courir 15 min' },
+      { phase: 'Durée croissante',  acts: ['course20'], label: 'Courir 20 min' },
+      { phase: 'Durée croissante',  acts: ['course30'], label: 'Courir 30 min' },
     ],
-    reward: 'Bottes de coureur + « Course 15 min » débloquée',
+    reward: 'Bottes de coureur en arrivant à « Courir 15 min », et la route est à toi.',
   },
 };
 
@@ -99,7 +107,7 @@ export const RANKS = [
 // Équipement qui apparaît sur l'avatar
 export const GEAR = [
   { id: 'baton',     name: 'Bâton de marche',      skill: 'endurance', level: 2 },
-  { id: 'bottes',    name: 'Bottes de coureur',    quest: 'course' },
+  { id: 'bottes',    name: 'Bottes de coureur',    courseStage: COURSE.bootsAtStage },
   { id: 'brassards', name: 'Brassards de cuir',    skill: 'force', level: 2 },
   { id: 'bouclier',  name: 'Bouclier rond',        skill: 'force', level: 4 },
   { id: 'bonnet',    name: 'Écharpe du pèlerin',   weekly: 1 },   // 1re semaine de défis complète

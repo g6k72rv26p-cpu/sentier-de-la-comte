@@ -50,6 +50,7 @@ function celebrate(before, after, from) {
   for (const x of d.challengesDone) toast(`🗺️ Défi relevé : ${challengeTitle(x.ch)} (+${WEEKLY.bonusXp} XP)`, 'warm');
   const lines = [];
   for (const u of d.levelUps) lines.push(`${SKILL[u.skill].icon} <b>${SKILL[u.skill].name}</b> passe au niveau ${u.level}`);
+  if (d.courseUp && !d.questDone.includes('course')) lines.push(`🥾 Étape franchie : <b>${esc(QUESTS.course.stages[d.courseUp - 1].label)}</b><br><span class="small muted">Prochaine : ${esc(QUESTS.course.stages[d.courseUp]?.label || '')}</span>`);
   for (const q of d.questDone) lines.push(`🗺️ Quête accomplie : <b>${QUESTS[q].title}</b>`);
   for (const x of d.chapterDone) lines.push(x.q.enemy ? `⚔️ <b>${esc(x.q.enemy)}</b> est vaincu !` : `📖 Quête de chapitre : <b>${esc(x.q.title)}</b>`);
   for (const g of d.newGear) lines.push(`🎒 Nouvel équipement : <b>${GEAR.find((x) => x.id === g).name}</b>`);

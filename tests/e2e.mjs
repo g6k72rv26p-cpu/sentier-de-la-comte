@@ -371,6 +371,71 @@ if (ONLY.includes('v3-245')) {
   await shot('v3-245-h-gue-jour');
 }
 
+// ================================================================ v3 · ÉTAPE 3 (reprise de la course)
+if (ONLY.includes('v3-3')) {
+  console.log('\n— v3 étape 3 : plan de reprise de la course');
+  await fresh('quetes');
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('sentier-comte-v1'));
+    const t = window.__sentier.derived.today;
+    const back = (n) => { const [y, m, d] = t.split('-').map(Number); const x = new Date(y, m - 1, d - n, 12); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    for (let i = 0; i < 6; i++) s.entries.push({ id: 'm' + i, ts: i, day: back(12 - i * 2), act: 'marche15', src: 'quick' });
+    s.createdAt = back(12); s.v3Since = back(12);
+    localStorage.setItem('sentier-comte-v1', JSON.stringify(s));
+  });
+  await page.reload(); await page.waitForSelector('.course');
+  check(await page.locator('.course .phase').count() === 4, '4 phases : marche active, alternance, trot continu, durée croissante');
+  check(await page.locator('.course .warmup', { hasText: 'Avant' }).count() === 1, 'rappel échauffement et étirements');
+  check(await page.locator('.course .medical', { hasText: 'ne remplace pas un avis médical' }).count() === 1, 'mention « ne remplace pas un avis médical »');
+  let d = await D();
+  await page.click('.course [data-act="alt12"]'); await settle();
+  check(await page.locator('#sheetBody', { hasText: 'Une gêne ou une douleur ?' }).count() === 1, 'question de sécurité après la séance');
+  await shot('v3-3-a-douleur');
+  await page.click('#sheetBody [data-v="non"]'); await settle();
+  let c = await page.evaluate(() => window.__sentier.derived.quests.course);
+  check(c.stage === 1 && c.progress[1] === 1, 'sans douleur : la séance compte (1/6)');
+  // Une douleur la séance suivante (2 jours plus tard)
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('sentier-comte-v1'));
+    const e = s.entries.find((x) => x.act === 'alt12');
+    const [y, m, dd] = e.day.split('-').map(Number); const x = new Date(y, m - 1, dd - 2, 12);
+    e.day = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    localStorage.setItem('sentier-comte-v1', JSON.stringify(s));
+  });
+  await page.reload(); await page.waitForSelector('.course');
+  await page.click('.course [data-act="alt12"]'); await settle();
+  await page.click('#sheetBody [data-v="oui"]'); await settle();
+  check(await page.locator('#sheetBody', { hasText: 'consulte un médecin ou un kiné' }).count() === 1, 'douleur : rappel de consulter un professionnel');
+  check(await page.locator('#sheetBody [data-action="course-back"]').count() === 1 && await page.locator('#sheetBody [data-action="course-rest"]').count() === 1, 'douleur : revenir en arrière ou se reposer');
+  await shot('v3-3-b-douleur-oui');
+  c = await page.evaluate(() => window.__sentier.derived.quests.course);
+  check(c.progress[1] === 1, 'la séance douloureuse ne compte pas');
+  await page.click('#sheetBody [data-action="course-rest"]'); await settle();
+  c = await page.evaluate(() => window.__sentier.derived.quests.course);
+  check(!!c.restUntil, 'pause repos enregistrée');
+  await page.click('[data-tab="quetes"]'); await settle();
+  check(await page.locator('.course .warmup.rest').count() === 1, 'pause repos affichée');
+  await page.click('.course [data-action="course-back"]'); await settle();
+  c = await page.evaluate(() => window.__sentier.derived.quests.course);
+  check(c.stage === 0 && c.progress[0] === 4, `retour à l’étape précédente (${c.stage}, ${c.progress[0]}/6)`);
+  await page.click('[data-tab="quetes"]'); await settle();
+  await page.locator('.course').screenshot({ path: `${OUT}/v3-3-c-plan.png` });
+  // Séance non répondue → question sur l'accueil le lendemain
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('sentier-comte-v1'));
+    const t = window.__sentier.derived.today;
+    const [y, m, d] = t.split('-').map(Number); const x = new Date(y, m - 1, d - 1, 12);
+    const yd = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    s.course = { backs: [], restUntil: null };
+    s.entries.push({ id: 'pend', ts: 99, day: yd, act: 'alt12', src: 'quick' });
+    localStorage.setItem('sentier-comte-v1', JSON.stringify(s));
+  });
+  await page.goto(URL + '#jour'); await page.reload(); await page.waitForSelector('#view > *');
+  check(await page.locator('.pain-card').count() === 1, 'séance sans réponse : la question revient sur l’accueil');
+  await page.click('.pain-card [data-v="non"]'); await settle();
+  check(await page.locator('.pain-card').count() === 0, 'réponse enregistrée');
+}
+
 await browser.close();
 console.log(`\n${ok} vérifications OK, ${errors.length} problème(s)`);
 if (errors.length) { console.log(errors.join('\n')); process.exit(1); }

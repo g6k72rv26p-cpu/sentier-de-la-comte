@@ -93,6 +93,16 @@ export const GUE = {
   planAheadDays: 13,       // on peut le planifier jusqu'à 13 jours à l'avance (au moins la veille)
 };
 
+// ---------- Plan de reprise de la course ----------
+// Étapes (textes dans data.js) : marche active → alternance marche/trot → trot continu → durée croissante.
+export const COURSE = {
+  needs: [6, 6, 6, 4, 4, 4, 3], // séances SANS douleur nécessaires à chaque étape (jours différents)
+  backRedo: 2,                  // après un retour à l'étape précédente : 2 séances pour la revalider
+  restDays: 2,                  // « me reposer » : le trot est mis en pause 2 jours
+  askPainDays: 3,               // la question « douleur ? » reste posée 3 jours pour une séance
+  bootsAtStage: 4,              // Bottes de coureur : à l'entrée dans l'étape « Courir 15 min »
+};
+
 // ---------- Réglages par défaut ----------
 export const DEFAULTS = {
   avgOrder: 20,            // € d'une commande Uber Eats moyenne

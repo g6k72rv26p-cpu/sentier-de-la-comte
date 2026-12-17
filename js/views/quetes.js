@@ -114,23 +114,31 @@ export function showRecap(wk) {
 function courseCard() {
   const D = app.D, s = app.state;
   const c = D.quests.course, qc = QUESTS.course;
+  let phase = '';
   const steps = qc.stages.map((st, i) => {
     const cls = i < c.stage ? 'done' : i === c.stage ? 'cur' : 'todo';
-    return `<li class="${cls}"><span class="mk">${i < c.stage ? '✓' : i + 1}</span><div style="flex:1">${esc(st.label)}
-      ${cls === 'cur' ? `<div class="tip">${c.progress[i]}/${st.need} séances (jours différents)</div>${bar('c' + i, c.progress[i], st.need, SKILL.endurance.color, 'thin')}` : ''}</div></li>`;
+    const head = st.phase !== phase ? `<li class="phase">${esc(st.phase)}</li>` : '';
+    phase = st.phase;
+    return `${head}<li class="${cls}"><span class="mk">${i < c.stage ? '✓' : i + 1}</span><div style="flex:1">${esc(st.label)} <span class="small muted">· ${c.needs[i]} séances</span>
+      ${cls === 'cur' ? `<div class="tip">${c.progress[i]}/${c.needs[i]} séances sans douleur (jours différents)</div>${bar('c' + i, c.progress[i], c.needs[i], SKILL.endurance.color, 'thin')}` : ''}</div></li>`;
   }).join('');
-  const nextAct = c.complete ? null : qc.stages[c.stage].activity;
+  const nextAct = c.complete ? null : qc.stages[c.stage].acts[0];
   const st = nextAct ? activityStatus(s, D, nextAct) : null;
   const btn = c.complete ? '' : st.status === 'ok' || st.status === 'cap-ok'
     ? `<button class="btn" data-action="log" data-act="${nextAct}">🥾 ${esc(ACT[nextAct].label)} : fait !</button>`
     : `<p class="small muted center">${st.status === 'done' ? 'Séance du jour faite ✓' : esc(st.reason || '')}</p>`;
-  return `<section class="card">
+  return `<section class="card course">
     ${c.complete ? '<div class="seal">✓</div>' : ''}
     <h2>🥾 ${qc.title} <small>${c.stage}/${c.total}</small></h2>
     <p class="small muted">${qc.intro}</p>
+    <div class="warmup small">🔥 ${esc(qc.warmup)}</div>
+    ${c.restUntil ? `<div class="warmup rest small">🛏️ Pause repos jusqu’au ${shortDay(c.restUntil)} inclus : le trot attend, la marche reste ouverte.</div>` : ''}
+    ${c.pending ? `<button class="btn alt small" data-action="pain-ask" data-id="${c.pending.id}">🩹 Répondre : une gêne après ta séance du ${shortDay(c.pending.day)} ?</button>` : ''}
     <ul class="quest-steps">${steps}</ul>
     ${btn}
+    ${c.stage > 0 ? '<button class="linklike small" data-action="course-back">↩️ Revenir à l’étape précédente</button>' : ''}
     <p class="small"><b>Récompense :</b> ${qc.reward}</p>
+    <p class="small muted medical">⚕️ ${esc(qc.medical)}</p>
   </section>`;
 }
 

@@ -1,6 +1,6 @@
 // Moteur de jeu v2 : fonctions pures, sans DOM. Tout l'état « dérivé »
 // (niveaux, séries, quêtes, défis, chapitres) est recalculé depuis les données brutes.
-import { RULES, STEPS, HABITS, JOURNAL, WEEKLY, CHAPTERS_CFG, GENTLE, DEFAULTS, GUE, xpForLevel } from './config.js';
+import { RULES, STEPS, HABITS, JOURNAL, WEEKLY, CHAPTERS_CFG, GENTLE, DEFAULTS, GUE, COURSE, xpForLevel } from './config.js';
 import { ACTIVITIES, QUESTS, SKILLS, RANKS, GEAR, DEFAULT_HABITS } from './data.js';
 import { CHAPTERS, CHALLENGES } from './chapters.js';
 
@@ -90,6 +90,7 @@ export function newState(today = dayKey()) {
     energy: {},                    // day -> 1..5 (0 = passé)
     fords: {},                     // day -> {plannedOn, ts}  (Le Gué)
     veillee: null,                 // compte à rebours en cours {start, action, day}
+    course: { backs: [], restUntil: null }, // reprise de la course : retours en arrière, pause repos
     memorySeen: '',                // AAAA-MM du dernier « il y a un mois »
     legacy: null,                  // infos de migration v1
     settings: { sound: false, avgOrder: DEFAULTS.avgOrder, bedtime: DEFAULTS.bedtime },
@@ -118,6 +119,8 @@ export function normalizeState(s) {
   out.v2Since = s.v2Since || out.createdAt;
   out.v3Since = s.v3Since || (s.v >= 3 ? out.createdAt : dayKey()); // passage en v3 : aujourd'hui
   if (!isObj(out.veillee) || !Number.isFinite(out.veillee.start)) out.veillee = null;
+  const c = isObj(s.course) ? s.course : {};
+  out.course = { backs: Array.isArray(c.backs) ? c.backs : [], restUntil: typeof c.restUntil === 'string' ? c.restUntil : null };
   out.seed = Number.isFinite(s.seed) ? s.seed : base.seed;
   out.settings = { ...base.settings, ...(s.settings || {}) };
   delete out.settings.reward; delete out.spent;
@@ -340,14 +343,9 @@ export function compute(state, today = dayKey()) {
   if (todayValid) { current++; if (current % RULES.innEvery === 0) inn = Math.min(RULES.innMax, inn + 1); }
   best = Math.max(best, current);
 
-  // ---- Quête course ----
+  // ---- Plan de reprise de la course ----
   const entries = state.entries.filter((e) => e.day <= today);
-  const daysWith = (ids) => new Set(entries.filter((e) => ids.includes(e.act)).map((e) => e.day)).size;
-  const stages = QUESTS.course.stages;
-  const stageProgress = stages.map((st) => Math.min(st.need, daysWith([st.activity, ...(st.alt || [])])));
-  let stage = 0;
-  while (stage < stages.length && stageProgress[stage] >= stages[stage].need) stage++;
-  const quests = { course: { stage, total: stages.length, complete: stage >= stages.length, progress: stageProgress } };
+  const quests = { course: courseProgress(state, entries, today) };
 
   // ---- Euros économisés ----
   const earned = entries.reduce((s, e) => s + (Number(e.euros) || 0), 0);
@@ -360,7 +358,7 @@ export function compute(state, today = dayKey()) {
   const weeksFull = weekly.filter((w) => w.full).length;
   const legacyGear = state.legacy?.gear || [];
   const gear = GEAR.filter((g) => legacyGear.includes(g.id)
-    || (g.quest ? quests[g.quest]?.complete : g.weekly ? weeksFull >= g.weekly : skills[g.skill].level >= g.level)).map((g) => g.id);
+    || (g.courseStage !== undefined ? quests.course.stage >= g.courseStage : g.quest ? quests[g.quest]?.complete : g.weekly ? weeksFull >= g.weekly : skills[g.skill].level >= g.level)).map((g) => g.id);
 
   const gateNow = gateCount(today);
   const skillView = Object.fromEntries(SKILLS.map((s) => {
@@ -417,6 +415,37 @@ export function compute(state, today = dayKey()) {
   };
 }
 
+// Reprise de la course : on rejoue les séances dans l'ordre.
+//  - une séance compte pour l'étape en cours seulement, un jour = une séance ;
+//  - une séance de trot ne compte qu'avec la réponse « pas de douleur »
+//    (les séances d'avant la v3 comptent, comme avant) ;
+//  - « revenir à l'étape précédente » redescend d'une étape (COURSE.backRedo séances pour la revalider).
+export function courseProgress(state, entries, today) {
+  const stages = QUESTS.course.stages;
+  const needs = stages.map((_, i) => COURSE.needs[i] ?? COURSE.needs.at(-1));
+  const v3 = state.v3Since || state.createdAt;
+  const items = [];
+  for (const e of entries) { const a = ACT[e.act]; if (a && a.stage !== undefined) items.push({ e, a, day: e.day, ts: e.ts || 0 }); }
+  for (const b of state.course?.backs || []) if (b.day <= today) items.push({ back: true, day: b.day, ts: b.ts || 0 });
+  items.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : x.ts - y.ts));
+  let stage = 0, lastPain = null;
+  const progress = needs.map(() => 0), lastDay = {}, stageDays = [];
+  for (const it of items) {
+    if (it.back) { if (stage > 0) { stage--; progress[stage] = Math.max(0, needs[stage] - COURSE.backRedo); lastDay[stage] = null; } continue; }
+    const { e, a } = it;
+    if (e.pain === 'oui') lastPain = { day: e.day, id: e.id, stage };
+    if (stage >= stages.length || a.stage !== stage || lastDay[stage] === e.day) continue;
+    const ok = a.trot && e.day >= v3 ? e.pain === 'non' : e.pain !== 'oui';
+    if (!ok) continue;
+    lastDay[stage] = e.day;
+    if (++progress[stage] >= needs[stage]) { stage++; stageDays[stage] = e.day; }
+  }
+  const pending = entries.filter((e) => ACT[e.act]?.trot && e.day >= v3 && !e.pain && daysBetween(e.day, today) < COURSE.askPainDays)
+    .sort((x, y) => (x.day < y.day ? 1 : -1))[0] || null;
+  const restUntil = state.course?.restUntil && state.course.restUntil >= today ? state.course.restUntil : null;
+  return { stage, total: stages.length, complete: stage >= stages.length, progress, needs, stageDays, pending, lastPain, restUntil };
+}
+
 // Statistiques d'une semaine (récap du dimanche)
 export function weekStats(state, D, wk) {
   const w = D.weekly.find((x) => x.wk === wk);
@@ -443,6 +472,9 @@ export function activityStatus(state, derived, actId) {
     return { status: 'locked', reason: 'Se débloque avec la quête « Reprise de la course ».' };
   }
   if ((day.count[a.id] || 0) >= a.perDay) return { status: 'done', reason: 'Déjà fait aujourd’hui.' };
+  if (a.trot && derived.quests.course.restUntil) {
+    return { status: 'rest', reason: `Pause repos choisie après une douleur : le trot reprend après le ${derived.quests.course.restUntil.split('-').reverse().slice(0, 2).join('/')}. La marche reste ouverte.` };
+  }
   if (a.trot) {
     const y = addDays(t, -1);
     const trotted = state.entries.some((e) => (e.day === y || e.day === t) && ACT[e.act]?.trot);
@@ -464,6 +496,7 @@ export function diffDerived(before, after) {
     rankUp: after.rankIdx > before.rankIdx ? after.rank : null,
     newGear: after.gear.filter((g) => !before.gear.includes(g)),
     questDone: Object.keys(after.quests).filter((k) => after.quests[k].complete && !before.quests[k].complete),
+    courseUp: after.quests.course.stage > before.quests.course.stage ? after.quests.course.stage : null,
     challengesDone: after.weekly.flatMap((w) => w.items).filter((x) => x.doneDay && !wb.has(x.key)),
     chapterDone: after.chapters.flatMap((c) => c.quests).filter((x) => x.doneDay && !cb.has(x.q.id)),
   };

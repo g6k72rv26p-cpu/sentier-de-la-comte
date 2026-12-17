@@ -1,6 +1,6 @@
 // Écran « Jour » : saisie rapide, pas, bilan du soir, mauvais jour, reprise douce, souvenir.
-import { RULES, SKILLS, SKILL, COMFORT, TIPS, CAP_MSGS, GENTLE_MSGS, BADDAY_MSGS } from '../data.js';
-import { STEPS } from '../config.js';
+import { RULES, SKILLS, SKILL, QUESTS, COMFORT, TIPS, CAP_MSGS, GENTLE_MSGS, BADDAY_MSGS } from '../data.js';
+import { STEPS, COURSE } from '../config.js';
 import { addDays, ACT, ALL_ACTS, activityStatus, uid, stepsXp } from '../engine.js';
 import { applySteps } from '../integrations.js';
 import { app, commit, go } from '../core.js';
@@ -17,7 +17,7 @@ const D = () => app.D;
 // ---------------------------------------------------------------- vue
 export function view() {
   const d = D();
-  const top = memoryCard();
+  const top = memoryCard() + painCard();
   if (d.badDay && !app.ui.showFull) return top + badDayView() + quickRow();
   if (d.gentle && !app.ui.showFull) return top + gentleView() + quickRow();
   return top + (d.energy === null ? energyCard() : '') + fullView();
@@ -217,7 +217,44 @@ export function logActivity(actId, el, src = 'quick') {
   commit((s) => s.entries.push(e), { from: r });
   const g = D().granted[e.id];
   if (g < a.xp) toast(pick(CAP_MSGS));
+  if (a.trot) painSheet(e.id);
   if (a.euros) { sfx.play('coin'); toast(`💰 +${euro(e.euros)} économisés sur Uber Eats !`, 'warm'); }
+}
+
+// ---------------------------------------------------------------- reprise de la course : douleur ?
+function painSheet(id) {
+  const e = S().entries.find((x) => x.id === id);
+  if (!e) return;
+  openSheet(`<div class="center">
+    <div style="font-size:42px">🩹</div>
+    <div class="q">Une gêne ou une douleur ?</div>
+    <p class="small muted">${esc(ACT[e.act].label)} · ${fmtDay(e.day)}<br>Genou, tibia, tendon d’Achille, hanche, pied… pendant ou après la séance.</p>
+    <div class="stack">
+      <button class="btn green" data-action="pain-answer" data-id="${id}" data-v="non">Non, tout va bien</button>
+      <button class="btn alt" data-action="pain-answer" data-id="${id}" data-v="oui">Oui, une gêne ou une douleur</button>
+    </div>
+    <p class="small muted">🧘 Pense à 5 minutes d’étirements doux maintenant : mollets, cuisses, fessiers.</p>
+  </div>`);
+}
+function painChoices() {
+  const c = D().quests.course;
+  openSheet(`<div class="center">
+    <div style="font-size:42px">🌿</div>
+    <div class="q">Merci de l’avoir dit</div>
+    <p>Cette séance ne compte pas pour passer à l’étape suivante. On écoute le corps : que préfères-tu ?</p>
+    <div class="stack">
+      ${c.stage > 0 && !c.complete ? `<button class="btn" data-action="course-back">↩️ Revenir à l’étape précédente</button>` : ''}
+      <button class="btn ${c.stage > 0 ? 'alt' : ''}" data-action="course-rest">🛏️ Me reposer ${COURSE.restDays} jours (la marche reste ouverte)</button>
+      <button class="btn alt small" data-action="close-sheet">Rester à cette étape, en douceur</button>
+    </div>
+    <p class="small medical">⚕️ ${esc(QUESTS.course.medical)}</p>
+  </div>`);
+}
+function painCard() {
+  const p = D().quests.course.pending;
+  if (!p) return '';
+  return `<section class="card small pain-card">🩹 Ta séance « ${esc(ACT[p.act].label)} » du ${fmtDay(p.day)} : une gêne ou une douleur ?
+    <div class="btn-row"><button class="btn alt small" data-action="pain-answer" data-id="${p.id}" data-v="non">Non, tout va bien</button><button class="btn alt small" data-action="pain-answer" data-id="${p.id}" data-v="oui">Oui</button></div></section>`;
 }
 
 // ---------------------------------------------------------------- pas
@@ -346,6 +383,26 @@ function finishBilan() {
 
 // ---------------------------------------------------------------- actions
 export const actions = {
+  'pain-ask': (el) => painSheet(el.dataset.id),
+  'pain-answer': (el) => {
+    const { id, v } = el.dataset;
+    const r = el.getBoundingClientRect();
+    closeSheet();
+    commit((s) => { const e = s.entries.find((x) => x.id === id); if (e) e.pain = v; }, { from: r });
+    if (v === 'oui') painChoices();
+    else { const c = D().quests.course; if (!c.complete) toast(`🥾 Séance comptée : ${c.progress[c.stage]}/${c.needs[c.stage]} pour l’étape en cours.`); }
+  },
+  'course-back': () => {
+    if (!confirm('Revenir à l’étape précédente ? Il suffira de ' + COURSE.backRedo + ' séances sans douleur pour la revalider.')) return;
+    closeSheet();
+    commit((s) => { s.course.backs.push({ day: D().today, ts: Date.now() }); });
+    toast('↩️ Retour à l’étape précédente. Sage décision : le corps a sa propre horloge.', 'warm');
+  },
+  'course-rest': () => {
+    closeSheet();
+    commit((s) => { s.course.restUntil = addDays(D().today, COURSE.restDays); });
+    toast(`🛏️ Pause trot de ${COURSE.restDays} jours. La marche reste ouverte. Si la douleur persiste, consulte un professionnel.`, 'warm');
+  },
   'open-skill': (el) => openSkill(el.dataset.skill),
   log: (el) => logActivity(el.dataset.act, el),
   mini: (el) => {
