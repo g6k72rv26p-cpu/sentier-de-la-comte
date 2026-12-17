@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="../css/style.css">
+<style>body{padding:10px}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.g div{background:#fff7e0;border:1px solid #b9975a;border-radius:10px;text-align:center;font-size:12px}.g svg{width:128px;height:160px}</style></head>
+<body><h2>Galerie des avatars (outil de test)</h2><div class="g" id="g"></div>
+<script type="module">
+import { avatarSvg } from '../js/avatar.js';
+const all = ['baton','bottes','brassards','bouclier','bonnet','cape','sac','lanterne','bourse','broche','epee'];
+const combos = [[0,[]],[1,['sac']],[2,['baton','sac','bourse']],[3,['baton','sac','brassards','lanterne']],[4,['bouclier','bottes','bonnet','broche']],[5,all],[3,['cape','bonnet','bottes']],[4,['epee','sac','baton']],[5,[]]];
+document.getElementById('g').innerHTML = combos.map(([r,g]) => `<div>${avatarSvg({rankIdx:r,gear:g})}<br>rang ${r} · ${g.join(', ')||'—'}</div>`).join('');
+</script></body></html>
