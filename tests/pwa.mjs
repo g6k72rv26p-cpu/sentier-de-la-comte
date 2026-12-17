@@ -10,7 +10,7 @@ const OUT = process.argv[3] || '.';
 const errors = []; let ok = 0;
 const check = (c, m) => { if (c) { ok++; console.log('✓', m); } else { errors.push(m); console.log('✗', m); } };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.HTTPS_PROXY && !URL.includes('localhost') ? { proxy: { server: process.env.HTTPS_PROXY } } : {});
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push('JS: ' + e.message));
