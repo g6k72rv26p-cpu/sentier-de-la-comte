@@ -320,3 +320,49 @@ details summary { cursor: pointer; color: var(--ink-soft); }
 .recap-grid b { font-family: 'Cinzel', serif; font-size: 17px; }
 .recap-grid span { font-size: 12px; color: var(--ink-soft); }
 .modal-card { max-height: 88vh; overflow-y: auto; }
+
+/* Cahier */
+.cahier { padding-left: 10px; padding-right: 10px; }
+.cahier .hint { margin: 6px 4px 8px; }
+.icon-btn.dark { color: var(--ink); font-size: 30px; line-height: 1; }
+.icon-btn[disabled] { opacity: .3; }
+.grid-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--edge); border-radius: 10px; background:
+  repeating-linear-gradient(0deg, transparent 0 39px, rgba(107,85,58,.08) 39px 40px), #fffaf0; position: relative; z-index: 1; }
+.grid { border-collapse: separate; border-spacing: 0; }
+.grid th, .grid td { padding: 0; text-align: center; }
+.grid .name { position: sticky; left: 0; z-index: 2; background: #f6ebcf; min-width: 112px; max-width: 112px; text-align: left; border-right: 2px solid var(--edge); }
+.grid .name span { display: block; padding: 4px 6px; font-size: 13px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.grid tr.habit .name { box-shadow: inset 3px 0 0 var(--c); }
+.grid .dh { font-size: 11px; font-weight: 400; color: var(--ink-soft); min-width: 36px; padding: 4px 0; border-bottom: 1px solid var(--edge); }
+.grid .dh b { font-size: 13px; color: var(--ink); }
+.grid .dh.we { background: rgba(185,151,90,.12); }
+.grid .today { background: rgba(184,134,43,.18); }
+.grid .dh.today b { color: #7a5410; }
+.cell { width: 30px; height: 30px; margin: 4px 3px; border-radius: 7px; border: 1.5px solid rgba(107,85,58,.45); background: #fff; font-weight: 900; font-size: 17px; color: #fff; padding: 0; }
+.cell.on { background: var(--c); border-color: var(--c); animation: stamp .25s ease; }
+.cell[disabled] { opacity: .35; border-style: dashed; }
+@keyframes stamp { from { transform: scale(1.3) rotate(-8deg); } }
+.grid tr.sep .name span { font-family: 'Cinzel', serif; font-weight: 700; padding-top: 10px; }
+.grid tr.sep td { border-top: 2px solid var(--edge); }
+.scell { width: 34px; min-height: 30px; margin: 1px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; font-weight: 700; padding: 0; color: var(--ink); }
+.scell small { font-size: 9px; font-weight: 400; }
+.scell:not([disabled]):empty { background: rgba(255,255,255,.6); outline: 1px dashed rgba(107,85,58,.25); }
+.scell[disabled] { opacity: .7; }
+.grid tr.dur .scell { font-size: 11px; color: #4b4a7a; }
+.q { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-style: normal; color: #fff; font-size: 12px; }
+.q1 { background: #8a2b1f; } .q2 { background: #b0602f; } .q3 { background: #b8862b; } .q4 { background: #6a8a3a; } .q5 { background: #3d6b3a; }
+.qual { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 6px 0 2px; }
+.qbtn { min-height: 48px; border-radius: 12px; border: 1px solid var(--edge); background: #fffaf0; font-size: 20px; font-weight: 800; }
+.qbtn.on { background: var(--gold); color: #fff; border-color: #6e4f22; }
+/* Paysage (iPhone couché) : on gagne de la hauteur, on respecte l'encoche latérale */
+.topbar { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --tab-h: 44px; }
+  .view { max-width: 900px; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  .topbar { padding-top: calc(var(--sat) + 4px); padding-bottom: 4px; }
+  .brand { font-size: 17px; }
+  .pill { min-height: 32px; padding: 4px 10px; }
+  .tabbar { padding-top: 2px; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .tabbar button { min-height: 40px; grid-auto-flow: column; gap: 6px; align-items: center; justify-content: center; }
+  .cahier .hint { display: none; }
+}

@@ -114,8 +114,9 @@ if (ONLY.includes('3')) {
   check(await page.locator(`.grid tr.habit >> nth=0 >> [data-day="${today}"].on`).count() === 1, 'case affichée cochée');
   await page.locator(`.grid tr.habit >> nth=0 >> [data-day="${today}"]`).click(); await settle();
   check((await D()).skills.festin.todayXp === 0, 'décocher retire l’XP');
-  const future = await page.locator('.grid tr.habit >> nth=0 >> td.cell[disabled], .grid tr.habit >> nth=0 >> button.cell[disabled]').count();
-  check(future >= 0, 'jours futurs non cochables');
+  const futOk = await page.evaluate((t) => [...document.querySelectorAll('.grid tr.habit button.cell')].every((b) => (b.dataset.day > t) === b.disabled || b.dataset.day <= t), today);
+  const pastLocked = await page.evaluate((t) => [...document.querySelectorAll('.grid tr.habit button.cell')].filter((b) => b.dataset.day > t).every((b) => b.disabled), today);
+  check(futOk && pastLocked, 'jours futurs non cochables');
   // ajout / renommage / suppression
   await page.click('[data-action="habit-add"]');
   await page.fill('#sheetBody input[name=name]', 'Marcher après le dîner');
