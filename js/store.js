@@ -3,7 +3,8 @@ import { newState, normalizeState, validateState, dayKey, SCHEMA } from './engin
 import { migrateV1 } from './migrate.js';
 
 export const KEY = 'sentier-comte-v1';          // clé historique, conservée
-export const BACKUP_KEY = 'sentier-comte-backup-v1';
+export const BACKUP_KEY = 'sentier-comte-backup-v1';  // copie de la sauvegarde v1
+export const backupKey = (v) => `sentier-comte-backup-v${v || 1}`; // une copie par ancienne version
 
 // Transforme n'importe quelle sauvegarde connue en état v2 valide.
 export function upgrade(s) {
@@ -22,14 +23,14 @@ export function load() {
   try { s = JSON.parse(raw); } catch { return { state: newState(), warning: 'Sauvegarde illisible : nouveau départ.' }; }
   if (s && s.v !== SCHEMA) {
     // copie de sécurité de l'ancienne version, jamais écrasée
-    try { if (!localStorage.getItem(BACKUP_KEY)) localStorage.setItem(BACKUP_KEY, raw); } catch {}
+    try { const k = backupKey(s.v); if (!localStorage.getItem(k)) localStorage.setItem(k, raw); } catch {}
   }
   const r = upgrade(s);
   if (r.error) {
     try { localStorage.setItem(BACKUP_KEY + '-erreur', raw); } catch {}
     return { state: newState(), warning: 'Sauvegarde non reconnue (copie gardée) : ' + r.error };
   }
-  if (s.v !== SCHEMA) { save(r.state); return { state: r.state, migrated: r.report || true }; }
+  if (s.v !== SCHEMA) { save(r.state); return { state: r.state, migrated: { from: s.v || 1, report: r.report || null } }; }
   return { state: r.state };
 }
 

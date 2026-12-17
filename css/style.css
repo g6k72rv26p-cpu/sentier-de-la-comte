@@ -394,3 +394,40 @@ details summary { cursor: pointer; color: var(--ink-soft); }
 .hero-stage + .rank + .global-xp { margin: 6px 4px 0; }
 .tile .xpline { font-size: 12px; margin: 0 0 3px; }
 .tile .xpline b { font-size: 12px; }
+
+/* ---------- v3 : Veillée, Uber, énergie, Gué ---------- */
+.quick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 4px; }
+.quick-row .btn { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 10px 8px; line-height: 1.15; }
+.quick-row .btn small { font-size: 12px; font-weight: 400; opacity: .85; font-family: 'Alegreya', serif; }
+.quick-row .btn:only-child { grid-column: 1 / -1; }
+.veillee-btn { background: linear-gradient(#5a3d6e, #3f2a52); color: #fff4dc; border-color: #2e1e3c; }
+.counters { margin: 2px 0 10px; }
+.veillee-run { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1px solid #5a3d6e; background: linear-gradient(#efe4f4, #e5d6ee); margin-top: 12px; }
+.veillee-run .flame { font-size: 28px; animation: flicker 1.6s ease-in-out infinite; }
+.veillee-run .t { flex: 1; display: flex; flex-direction: column; }
+.veillee-run .t small { color: var(--ink-soft); }
+.veillee-run .timer { font-family: 'Cinzel', serif; font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+@keyframes flicker { 0%,100% { transform: scale(1) rotate(-2deg); opacity: 1; } 50% { transform: scale(1.08) rotate(2deg); opacity: .85; } }
+.ring { width: 170px; height: 170px; margin: 8px auto; display: block; }
+.ring circle { fill: none; stroke-width: 9; }
+.ring .bg { stroke: rgba(107,85,58,.15); }
+.ring .fg { stroke: #5a3d6e; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; transition: stroke-dashoffset 1s linear; }
+.ring text { font-family: 'Cinzel', serif; font-weight: 800; font-size: 24px; fill: var(--ink); }
+.veillee-msg { font-style: italic; min-height: 3em; }
+.energy h2 { margin-bottom: 8px; }
+.energy-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.energy-row button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 12px; border: 1px solid var(--edge); background: #fffaf0; font: inherit; color: var(--ink); min-height: 64px; }
+.energy-row button span { font-size: 24px; }
+.energy-row button small { font-size: 11.5px; }
+.energy-row button:active { transform: scale(.95); }
+.linklike { background: none; border: 0; color: var(--ink-soft); text-decoration: underline; font: inherit; padding: 8px 0 0; display: block; margin: 0 auto; }
+.ford.today { border-color: #3d6e8a; background: linear-gradient(#e8f1f4, #dde9ee); }
+.ford-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 6px 0 10px; }
+.ford-days button { position: relative; display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 10px; border: 1px solid var(--edge); background: #fffaf0; font: inherit; color: var(--ink); min-height: 48px; }
+.ford-days button small { font-size: 11px; color: var(--ink-soft); }
+.ford-days button.on { background: #3d6e8a; color: #fff; border-color: #2c5268; }
+.ford-days button.on small { color: #e0eef5; }
+.ford-days button i { position: absolute; top: -8px; right: -4px; font-style: normal; font-size: 14px; }
+.ford-days button:disabled { opacity: .35; }
+.week .dot.gue { background: #3d6e8a; color: #fff; border-color: #2c5268; }
+h3.small { margin: 10px 0 0; font-size: 14px; }

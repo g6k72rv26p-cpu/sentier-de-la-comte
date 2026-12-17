@@ -1,10 +1,10 @@
 // Moteur de jeu v2 : fonctions pures, sans DOM. Tout l'état « dérivé »
 // (niveaux, séries, quêtes, défis, chapitres) est recalculé depuis les données brutes.
-import { RULES, STEPS, HABITS, JOURNAL, WEEKLY, CHAPTERS_CFG, GENTLE, DEFAULTS, xpForLevel } from './config.js';
+import { RULES, STEPS, HABITS, JOURNAL, WEEKLY, CHAPTERS_CFG, GENTLE, DEFAULTS, GUE, xpForLevel } from './config.js';
 import { ACTIVITIES, QUESTS, SKILLS, RANKS, GEAR, DEFAULT_HABITS } from './data.js';
 import { CHAPTERS, CHALLENGES } from './chapters.js';
 
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 
 // ---------- Dates (clé locale AAAA-MM-JJ, journée qui commence à 4h) ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -74,6 +74,7 @@ export function newState(today = dayKey()) {
     v: SCHEMA,
     createdAt: today,
     v2Since: today,                // début des défis et chapitres
+    v3Since: today,                // début des succès (XP) et de la question « douleur »
     seed: Math.floor(Math.random() * 1e9),
     entries: [],                   // {id, ts, day, act, src, euros?, xp?}
     bilans: {},                    // day -> réponses
@@ -86,6 +87,9 @@ export function newState(today = dayKey()) {
     manualDone: {},                // clé défi -> {day, ts}
     recapSeen: {},                 // lundi -> true
     badDays: {},                   // day -> true
+    energy: {},                    // day -> 1..5 (0 = passé)
+    fords: {},                     // day -> {plannedOn, ts}  (Le Gué)
+    veillee: null,                 // compte à rebours en cours {start, action, day}
     memorySeen: '',                // AAAA-MM du dernier « il y a un mois »
     legacy: null,                  // infos de migration v1
     settings: { sound: false, avgOrder: DEFAULTS.avgOrder, bedtime: DEFAULTS.bedtime },
@@ -101,7 +105,7 @@ export function validateState(s) {
   for (const e of s.entries) {
     if (!e || typeof e.day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(e.day) || !ACT[e.act]) return 'Une entrée du journal est invalide.';
   }
-  for (const k of ['steps', 'habitChecks', 'sleep', 'journal', 'bilans']) if (s[k] !== undefined && !isObj(s[k])) return `Section « ${k} » invalide.`;
+  for (const k of ['steps', 'habitChecks', 'sleep', 'journal', 'bilans', 'energy', 'fords']) if (s[k] !== undefined && !isObj(s[k])) return `Section « ${k} » invalide.`;
   if (s.habits !== undefined && !Array.isArray(s.habits)) return 'Liste d’habitudes invalide.';
   return null;
 }
@@ -109,9 +113,11 @@ export function validateState(s) {
 export function normalizeState(s) {
   const base = newState(s.createdAt || dayKey());
   const out = { ...base, ...s, v: SCHEMA };
-  for (const k of ['bilans', 'steps', 'habitChecks', 'sleep', 'journal', 'weeks', 'manualDone', 'recapSeen', 'badDays']) out[k] = isObj(s[k]) ? s[k] : {};
+  for (const k of ['bilans', 'steps', 'habitChecks', 'sleep', 'journal', 'weeks', 'manualDone', 'recapSeen', 'badDays', 'energy', 'fords']) out[k] = isObj(s[k]) ? s[k] : {};
   out.habits = Array.isArray(s.habits) ? s.habits : base.habits;
   out.v2Since = s.v2Since || out.createdAt;
+  out.v3Since = s.v3Since || (s.v >= 3 ? out.createdAt : dayKey()); // passage en v3 : aujourd'hui
+  if (!isObj(out.veillee) || !Number.isFinite(out.veillee.start)) out.veillee = null;
   out.seed = Number.isFinite(s.seed) ? s.seed : base.seed;
   out.settings = { ...base.settings, ...(s.settings || {}) };
   delete out.settings.reward; delete out.spent;
@@ -148,7 +154,29 @@ function buildEvents(state, today) {
     if (day > today || !journalCounts(p) || p.createdOn !== day) continue;
     ev.push({ id: 'livre:' + day, day, ts: p.ts || 0, act: 'livre', skill: 'sagesse', xp: JOURNAL.xp, perDay: 1 });
   }
+  for (const day of validFords(state)) {
+    if (day > today) continue;
+    ev.push({ id: 'gue:' + day, day, ts: 0, act: 'gue', skill: 'repos', xp: GUE.xp, perDay: 1, validates: true });
+  }
   return ev;
+}
+
+// Gué : jours planifiés valides (décidés au moins la veille, GUE.perWeek par semaine)
+export function validFords(state) {
+  const perWeek = {}, out = [];
+  for (const day of Object.keys(state.fords || {}).sort()) {
+    const f = state.fords[day];
+    if (!f || !(f.plannedOn < day)) continue;
+    const wk = weekKey(day);
+    if ((perWeek[wk] || 0) >= GUE.perWeek) continue;
+    perWeek[wk] = (perWeek[wk] || 0) + 1;
+    out.push(day);
+  }
+  return out;
+}
+export function fordStatus(state, today) {
+  const days = validFords(state);
+  return { days, today: days.includes(today), upcoming: days.filter((d) => d > today), taken: days.filter((d) => d <= today).length };
 }
 
 // ---------- Objectifs (défis & chapitres) ----------
@@ -381,6 +409,9 @@ export function compute(state, today = dayKey()) {
     todayXp: days[today]?.xp || 0,
     todayBonus: days[today]?.bonus || 0,
     memory, gentle, missed,
+    energy: state.energy[today] ?? null,
+    cravings: entries.filter((e) => e.act === 'veillee' || e.act === 'envie').length,
+    ford: fordStatus(state, today),
     badDay: !!state.badDays[today],
     miniDone: todayEvents.some((e) => e.validates),
   };

@@ -20,7 +20,7 @@ page.on('dialog', (d) => d.accept());
 
 const shot = async (n, full = false) => { await page.waitForTimeout(650); await page.screenshot({ path: `${OUT}/${n}.png`, fullPage: full }); };
 const settle = () => page.waitForTimeout(300);
-const D = () => page.evaluate(() => { const d = window.__sentier.derived; return { today: d.today, todayXp: d.todayXp, todayBonus: d.todayBonus, totalXp: d.totalXp, globalLevel: d.globalLevel, skills: d.skills, streak: { current: d.streak.current }, euros: d.treasure.earned, gentle: d.gentle, badDay: d.badDay, miniDone: d.miniDone, validToday: d.validated.has(d.today), weekCur: d.weekCur, chapterIdx: d.chapterIdx, memory: d.memory }; });
+const D = () => page.evaluate(() => { const d = window.__sentier.derived; return { today: d.today, todayXp: d.todayXp, todayBonus: d.todayBonus, totalXp: d.totalXp, globalLevel: d.globalLevel, skills: d.skills, streak: { current: d.streak.current }, euros: d.treasure.earned, gentle: d.gentle, badDay: d.badDay, miniDone: d.miniDone, validToday: d.validated.has(d.today), weekCur: d.weekCur, chapterIdx: d.chapterIdx, memory: d.memory, cravings: d.cravings, energy: d.energy }; });
 const S = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__sentier.state)));
 const fresh = async (tab = 'jour') => {
   await page.goto(URL + '#' + tab);
@@ -60,7 +60,7 @@ if (ONLY.includes('12')) {
   await closeModal();
   const st = await S();
   const d = await D();
-  check(st.v === 2 && !!st.legacy, 'sauvegarde convertie en v2');
+  check(st.v === 3 && !!st.legacy, 'sauvegarde v1 convertie (schéma 3)');
   check(await page.evaluate(() => !!localStorage.getItem('sentier-comte-backup-v1')), 'copie de sécurité v1 conservée');
   check(!st.entries.some((x) => /pisc/.test(x.act)), 'plus aucune activité Nage');
   check(st.legacy.nageXp > 0 && st.legacy.v1GlobalLevel <= d.globalLevel, `niveau global conservé (v1 ${st.legacy.v1GlobalLevel} → v2 ${d.globalLevel})`);
@@ -280,6 +280,95 @@ if (ONLY.includes('v3-1')) {
   const rowOrder = await page.evaluate(() => [...document.querySelectorAll('.skill-row')].every((r) => r.querySelector('.xpline').compareDocumentPosition(r.querySelector('.bar')) & 4));
   check(rowOrder, 'compétences : XP entre le titre et la barre');
   await shot('v3-1-heros');
+}
+
+// ================================================================ v3 · ÉTAPES 2-4-5
+if (ONLY.includes('v3-245')) {
+  console.log('\n— v3 étapes 2-4-5 : Veillée, énergie, Gué, migration v2 → v3');
+  // Migration d'une vraie sauvegarde v2
+  await page.evaluate(() => {
+    localStorage.clear();
+    const pad = (n) => String(n).padStart(2, '0');
+    const key = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+    const today = new Date(Date.now() - 4 * 3600e3);
+    const day = (i) => { const d = new Date(today); d.setDate(d.getDate() - i); return key(d); };
+    const e = []; let k = 0;
+    for (let i = 12; i >= 1; i--) for (const act of ['marche15', 'maison', 'coucher', 'lecture']) e.push({ id: 'v2-' + k, ts: k++, day: day(i), act, src: 'quick' });
+    e.push({ id: 'u', ts: k++, day: day(3), act: 'uber', src: 'quick', euros: 25 });
+    const journal = { [day(2)]: { text: 'Page écrite avant la mise à jour, à garder absolument.', createdOn: day(2), ts: 1 } };
+    localStorage.setItem('sentier-comte-v1', JSON.stringify({ app: 'sentier-comte', v: 2, createdAt: day(12), v2Since: day(12), seed: 7, entries: e, bilans: {}, steps: { [day(1)]: { n: 6400, ts: 1 } }, habits: [{ id: 'h_eau', name: 'Eau', skill: 'festin' }], habitChecks: { [day(1)]: { h_eau: 5 } }, sleep: {}, journal, weeks: {}, manualDone: {}, recapSeen: {}, badDays: {}, memorySeen: '', legacy: null, settings: { sound: false, avgOrder: 20, bedtime: '23:00' } }));
+  });
+  await page.reload(); await page.waitForSelector('#view > *');
+  check(await page.locator('#modal:not([hidden])', { hasText: 'Nouvelle édition' }).count() === 1, 'v2 → v3 : message de mise à jour');
+  await shot('v3-245-a-maj');
+  await closeModal();
+  let st = await S(), d = await D();
+  check(st.v === 3 && Object.keys(st.journal).length === 1 && st.steps && st.habitChecks, 'v2 → v3 : journal, pas, cahier conservés');
+  check(await page.evaluate(() => !!localStorage.getItem('sentier-comte-backup-v2')), 'copie de sécurité v2 conservée');
+  check(d.euros === 25 && d.streak.current === 12, `euros (25 €) et série (12 j) conservés (${d.euros}, ${d.streak.current})`);
+
+  // Énergie
+  await fresh('jour');
+  check(await page.locator('.energy').count() === 1, 'énergie du jour demandée');
+  await shot('v3-245-b-energie');
+  await page.click('[data-action="energy"][data-n="2"]'); await settle();
+  d = await D();
+  check(d.badDay && await page.locator('.rain').count() === 1, 'énergie 2 → version légère proposée automatiquement');
+  check(await page.locator('.rain', { hasText: 'Énergie' }).count() === 1, 'la raison est expliquée');
+  check(await page.locator('[data-action="veillee"]').count() >= 1, 'Veillée accessible même en version légère');
+  await shot('v3-245-c-energie-legere');
+  await page.click('[data-act="mini_case"]'); await settle();
+  check((await D()).validToday, 'version légère : la série est gardée');
+  await page.click('[data-action="bad-day"] >> nth=1'); await settle();
+  check(await page.locator('.energy').count() === 0 && await page.locator('.tile').count() === 6, 'énergie notée une fois, journée complète');
+
+  // Veillée
+  await page.click('.veillee-btn');
+  await shot('v3-245-d-veillee-choix');
+  await page.click('[data-action="veillee-start"][data-a="eau"]'); await page.waitForTimeout(1200);
+  check(/^0?9:5\d$|^10:00$/.test((await page.locator('.ring text').textContent()).trim()), 'compte à rebours de 10 minutes');
+  await shot('v3-245-e-veillee');
+  await page.click('[data-action="veillee-fail"]'); await settle();
+  check(await page.locator('#sheetBody', { hasText: 'Ce n’est pas grave, la route continue' }).count() === 1, 'craquer : « Ce n’est pas grave, la route continue »');
+  d = await D();
+  check(d.cravings === 0 && d.skills.volonte.todayXp === 5, `craquer : aucune pénalité, aucun compteur (${d.cravings}, ${d.skills.volonte.todayXp})`);
+  await page.click('#sheetBody [data-action="close-sheet"]');
+  await page.click('.veillee-btn'); await page.click('[data-action="veillee-start"][data-a="marche"]'); await settle();
+  await page.click('[data-action="close-sheet"] >> nth=0').catch(() => {});
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('sentier-comte-v1')); s.veillee.start -= 10 * 60e3; localStorage.setItem('sentier-comte-v1', JSON.stringify(s)); });
+  await page.reload(); await page.waitForSelector('.veillee-run');
+  check(await page.locator('.veillee-run', { hasText: 'Terminée' }).count() === 1, 'la veillée survit à la fermeture de l’app');
+  await page.click('.veillee-run'); await settle();
+  await page.click('[data-action="veillee-ok"]'); await settle();
+  d = await D();
+  check(d.cravings === 1 && d.skills.volonte.todayXp === 15, `tenir 10 min : +10 XP Volonté, 1 envie surmontée (${d.cravings}, ${d.skills.volonte.todayXp})`);
+  await shot('v3-245-f-veillee-ok');
+  await page.click('#sheetBody [data-action="uber-resist"]');
+  await page.fill('#sheetBody input[name=euros]', '27,5'.replace(',', '.'));
+  await page.click('#sheetBody [type=submit]'); await settle();
+  d = await D();
+  check(d.euros === 27.5, `« J’ai résisté à Uber Eats » : montant saisi (${d.euros} €)`);
+  check(await page.locator('.counters', { hasText: '1 envie surmontée' }).count() === 1, 'compteur « envies surmontées » affiché');
+
+  // Gué
+  await page.click('[data-action="gue"]');
+  await page.locator('#sheetBody [data-action="gue-plan"]').first().click(); await settle();
+  st = await S();
+  const planned = Object.keys(st.fords);
+  check(planned.length === 1 && planned[0] > d.today, 'Gué planifié à l’avance');
+  await shot('v3-245-g-gue');
+  const sameWeekDisabled = await page.evaluate(() => { const on = document.querySelector('.ford-days button.on'); return [...on.parentElement.querySelectorAll('button:not(.on)')].every((b) => b.disabled); });
+  check(sameWeekDisabled, 'un seul Gué par semaine');
+  await page.click('#sheetBody .ford-days button.on'); await settle();
+  check(Object.keys((await S()).fords).length === 0, 'Gué annulable');
+  await page.locator('#sheetBody [data-action="gue-plan"]').first().click(); await settle();
+  // Le jour venu
+  await page.evaluate(() => { const s = window.__sentier.state; const f = Object.keys(s.fords)[0]; const t = window.__sentier.derived.today; s.fords = { [t]: { plannedOn: '2000-01-01', ts: 1 } }; s.entries = []; s.energy[t] = 3; localStorage.setItem('sentier-comte-v1', JSON.stringify(s)); });
+  await page.reload(); await page.waitForSelector('#view > *');
+  d = await D();
+  check(d.validToday && d.skills.repos.todayXp === 8, 'jour du Gué : série gardée et +8 XP Repos');
+  check(await page.locator('.ford.today', { hasText: 'victoire' }).count() === 1, 'présenté comme un gain');
+  await shot('v3-245-h-gue-jour');
 }
 
 await browser.close();

@@ -31,6 +31,7 @@ export function migrateV1(raw, today = dayKey()) {
     entries,
     bilans: s1.bilans || {},
     v2Since: today,
+    v3Since: today,
     settings: { sound: !!s1.settings.sound, avgOrder: Number(s1.settings.avgOrder) || DEFAULTS.avgOrder, bedtime: DEFAULTS.bedtime },
     legacy: {
       from: 1,

@@ -107,7 +107,7 @@ test('migration v1 → v2 : même XP totale, niveau global jamais plus bas', () 
 test('import d’une sauvegarde v1 (fichier JSON) → migrée', () => {
   const r = parseImport(JSON.stringify(v1Fixture()));
   assert.equal(r.error, undefined);
-  assert.equal(r.state.v, 2);
+  assert.equal(r.state.v, 3);
   assert.equal(upgrade({ foo: 1 }).error, 'Ce fichier ne vient pas de cette application.');
   assert.match(upgrade({ ...newState(D0), v: 9 }).error, /plus récente/);
 });
@@ -247,4 +247,51 @@ test('v3 · barre globale : XP actuelle / XP nécessaire vers le prochain niveau
   assert.equal(d.globalNext.skill, 'festin');
   assert.equal(d.globalNext.xp, 20);
   assert.equal(d.globalNext.need, xpForLevel(1));
+});
+
+test('v3 · migration v2 → v3 : aucune perte, mêmes XP et série', () => {
+  const s = fresh();
+  for (let i = 0; i < 10; i++) { log(s, addDays(D0, i), 'marche15'); log(s, addDays(D0, i), 'maison'); }
+  s.journal[D0] = { text: 'Une page du Livre Rouge écrite en v2.', createdOn: D0, ts: 1 };
+  const v2 = JSON.parse(JSON.stringify({ ...s, v: 2 }));
+  delete v2.v3Since; delete v2.energy; delete v2.fords; delete v2.veillee;
+  const t = addDays(D0, 10);
+  const before = compute({ ...s }, t);
+  const r = upgrade(v2);
+  assert.equal(r.error, undefined);
+  assert.equal(r.state.v, 3);
+  assert.deepEqual(r.state.energy, {});
+  assert.deepEqual(r.state.fords, {});
+  assert.ok(r.state.v3Since, 'date de passage en v3');
+  const after = compute(r.state, t);
+  assert.equal(after.totalXp, before.totalXp);
+  assert.equal(after.streak.current, before.streak.current);
+  assert.equal(after.globalLevel, before.globalLevel);
+  assert.equal(r.state.journal[D0].text, s.journal[D0].text);
+});
+
+test('v3 · le Gué : planifié à l’avance, un par semaine, garde la série, bonus Repos', () => {
+  const s = fresh();
+  for (let i = 0; i < 3; i++) log(s, addDays(D0, i), 'marche10');
+  s.fords[addDays(D0, 3)] = { plannedOn: addDays(D0, 1), ts: 1 };
+  s.fords[addDays(D0, 4)] = { plannedOn: addDays(D0, 1), ts: 2 }; // 2e de la semaine : ignoré
+  s.fords[addDays(D0, 7)] = { plannedOn: addDays(D0, 7), ts: 3 };  // pas à l'avance : ignoré
+  const d = compute(s, addDays(D0, 4));
+  assert.ok(d.validated.has(addDays(D0, 3)), 'le jour du Gué est validé');
+  assert.equal(d.days[addDays(D0, 3)].bySkill.repos, 8);
+  assert.ok(!d.validated.has(addDays(D0, 4)));
+  assert.equal(d.streak.current, 4, 'série gardée sans nuit à l’auberge');
+  assert.equal(d.streak.inn, RULES.innStart, 'aucune nuit à l’auberge consommée');
+  assert.deepEqual(d.ford.days, [addDays(D0, 3)]);
+});
+
+test('v3 · veillée : XP de Volonté plafonnée, compteur d’envies, Uber avec montant saisi', () => {
+  const s = fresh();
+  for (let i = 0; i < 4; i++) log(s, D0, 'veillee');
+  log(s, D0, 'envie');
+  log(s, D0, 'uber', { euros: 17.5 });
+  const d = compute(s, D0);
+  assert.equal(d.cravings, 5);
+  assert.equal(d.days[D0].bySkill.volonte, RULES.skillDailyCap);
+  assert.equal(d.treasure.earned, 17.5);
 });

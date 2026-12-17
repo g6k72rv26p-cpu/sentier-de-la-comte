@@ -6,6 +6,8 @@ import { applySteps } from '../integrations.js';
 import { app, commit, go } from '../core.js';
 import { avatarSvg } from '../avatar.js';
 import { globalXp } from './heros.js';
+import { quickRow, energyCard, fordCard, tick } from './veillee.js';
+import { ENERGY_LEVELS } from '../data.js';
 import { $, esc, pick, euro, num, bar, xpLine, DAYS, dateOf, fmtDay, openSheet, closeSheet, toast } from '../ui.js';
 import * as sfx from '../sfx.js';
 
@@ -16,10 +18,11 @@ const D = () => app.D;
 export function view() {
   const d = D();
   const top = memoryCard();
-  if (d.badDay && !app.ui.showFull) return top + badDayView();
-  if (d.gentle && !app.ui.showFull) return top + gentleView();
-  return top + fullView();
+  if (d.badDay && !app.ui.showFull) return top + badDayView() + quickRow();
+  if (d.gentle && !app.ui.showFull) return top + gentleView() + quickRow();
+  return top + (d.energy === null ? energyCard() : '') + fullView();
 }
+export function mounted() { if (S().veillee) tick(); }
 
 function memoryCard() {
   const m = D().memory;
@@ -38,6 +41,7 @@ function badDayView() {
   return `<section class="card center rain">
     <div style="font-size:44px">🌧️</div>
     <h2 style="font-size:20px">Jour de pluie</h2>
+    ${S().badDays[d.today] === 'energie' ? `<p class="small muted">Énergie ${ENERGY_LEVELS[d.energy - 1]?.icon || ''} ${d.energy}/5 ce matin : la version légère t’est proposée.</p>` : ''}
     <p>${esc(BADDAY_MSGS[dateOf(d.today).getDate() % BADDAY_MSGS.length])}</p>
     ${d.miniDone
       ? `<p class="big-ok">✓ C’est fait.</p><p>Ta série est protégée${d.streak.current ? ` (🔥 ${d.streak.current} j)` : ''}. Repose-toi, vraiment.</p>`
@@ -116,6 +120,8 @@ function fullView() {
       <span class="x">${steps ? `+${stepsXp(steps)} XP` : '＋'}</span>
     </button>
   </section>
+  ${quickRow()}
+  ${fordCard()}
   <section><div class="tiles">${tiles}</div></section>
   <section style="margin:14px 0">
     <button class="btn ${bilanDone ? 'alt' : evening ? 'night' : 'alt'}" data-action="bilan">${bilanDone ? '✓ Bilan du soir fait · refaire' : '🌙 Bilan du soir · 30 s'}</button>
@@ -142,6 +148,7 @@ function chronicle() {
     let label = ACT[e.act].label, undo = '';
     if (e.act === 'pas') { label = `${num(e.steps)} pas`; undo = `data-action="steps"`; }
     else if (e.act === 'habit') { label = `Cahier : ${e.label}`; }
+    else if (e.act === 'gue') { label = 'Jour du Gué : repos choisi'; }
     else if (e.bonus) { label = `${e.act === 'defi' ? 'Défi relevé' : 'Quête de chapitre'} : ${e.label}`; }
     else if (!ACT[e.act].synthetic) undo = `data-action="undo" data-id="${e.id}"`;
     return `<li><span>${e.bonus ? '🏅' : sk.icon}</span><span class="lbl">${esc(label)}${e.euros ? ` <span class="muted">· +${euro(e.euros)}</span>` : ''}</span>
@@ -155,9 +162,9 @@ function weekDots() {
   let html = '';
   for (let i = 6; i >= 0; i--) {
     const k = addDays(d.today, -i);
-    const ok = d.validated.has(k), inn = d.streak.innDays.has(k);
-    const ic = ok ? '✓' : inn ? '🛏️' : i === 0 ? '·' : '';
-    html += `<div class="d">${DAYS[dateOf(k).getDay()]}<div class="dot ${ok ? 'ok' : inn ? 'inn' : ''} ${i === 0 ? 'today' : ''}">${ic}</div></div>`;
+    const ok = d.validated.has(k), inn = d.streak.innDays.has(k), gue = d.ford.days.includes(k);
+    const ic = gue && ok ? '🌊' : ok ? '✓' : inn ? '🛏️' : i === 0 ? '·' : '';
+    html += `<div class="d">${DAYS[dateOf(k).getDay()]}<div class="dot ${ok ? 'ok' : inn ? 'inn' : ''} ${gue ? 'gue' : ''} ${i === 0 ? 'today' : ''}">${ic}</div></div>`;
   }
   return `<div class="week">${html}</div>`;
 }

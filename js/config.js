@@ -74,6 +74,25 @@ export const GENTLE = {
   missedDays: 3,           // après 3 jours ratés d'affilée → reprise minuscule
 };
 
+// ---------- Veillée (envie d'Uber Eats ou de grignotage) ----------
+export const VEILLEE = {
+  minutes: 10,             // durée du compte à rebours
+  xp: 10,                  // XP de Volonté si tu tiens jusqu'au bout
+  perDay: 3,               // veillées qui rapportent de l'XP par jour (dans le plafond Volonté)
+};
+
+// ---------- Sentiment du jour ----------
+export const ENERGY = {
+  lightAt: 2,              // énergie ≤ 2 → la version légère est proposée automatiquement
+};
+
+// ---------- Le Gué (jour de repos planifié) ----------
+export const GUE = {
+  xp: 8,                   // petit bonus de Repos (dans les plafonds)
+  perWeek: 1,              // un Gué par semaine (lundi → dimanche)
+  planAheadDays: 13,       // on peut le planifier jusqu'à 13 jours à l'avance (au moins la veille)
+};
+
 // ---------- Réglages par défaut ----------
 export const DEFAULTS = {
   avgOrder: 20,            // € d'une commande Uber Eats moyenne

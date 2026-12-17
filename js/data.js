@@ -3,7 +3,7 @@
 
 // Les chiffres d'équilibrage vivent dans config.js (ré-exportés ici pour compatibilité).
 export { RULES, xpForLevel } from './config.js';
-import { GENTLE } from './config.js';
+import { GENTLE, VEILLEE } from './config.js';
 
 export const SKILLS = [
   { id: 'endurance', name: 'Endurance', icon: '🥾', color: '#7a5a2b', desc: 'Marche, trot, course' },
@@ -50,6 +50,8 @@ export const ACTIVITIES = [
   // Mauvais jour / reprise douce : valident la journée à elles seules
   { id: 'mini_marche', skill: 'endurance', label: '5 minutes de marche (petit pas)', xp: GENTLE.miniXp, perDay: 1, validates: true, hidden: true },
   { id: 'mini_case',   skill: 'volonte',   label: 'Une case : je suis là',           xp: GENTLE.miniXp, perDay: 1, validates: true, hidden: true },
+  // Veillée tenue (10 min) : saisie seulement depuis le bouton Veillée
+  { id: 'veillee',   skill: 'volonte', label: 'Veillée tenue : envie surmontée', xp: VEILLEE.xp, perDay: VEILLEE.perDay, hidden: true },
   // Réservées au bilan du soir (pas dans le journal rapide)
   { id: 'b_maison',  skill: 'festin',  label: 'Repas : tout maison',       xp: 15, perDay: 1, bilanOnly: true },
   { id: 'b_mixte',   skill: 'festin',  label: 'Repas : moitié maison',     xp: 5,  perDay: 1, bilanOnly: true },
@@ -61,6 +63,7 @@ export const ACTIVITIES = [
   { id: 'pas',         skill: 'endurance', label: 'Pas du jour',            synthetic: true },
   { id: 'habit',       skill: 'volonte',   label: 'Case du cahier',         synthetic: true },
   { id: 'livre',       skill: 'sagesse',   label: 'Page du Livre Rouge',    synthetic: true },
+  { id: 'gue',         skill: 'repos',     label: 'Jour du Gué (repos planifié)', synthetic: true, validates: true },
   { id: 'defi',        skill: 'volonte',   label: 'Défi de la semaine',     synthetic: true, capExempt: true },
   { id: 'chapitre',    skill: 'volonte',   label: 'Quête de chapitre',      synthetic: true, capExempt: true },
   // Héritage de la v1 : XP de Nage versée en Endurance, rejouée à l'identique
@@ -145,4 +148,27 @@ export const DEFAULT_HABITS = [
   { id: 'h_legumes', name: 'Légumes à un repas',   skill: 'festin' },
   { id: 'h_ecran',   name: 'Pas d’écran au lit',   skill: 'repos' },
   { id: 'h_lecture', name: 'Lire 10 pages',        skill: 'sagesse' },
+];
+
+// ---------- Veillée ----------
+export const VEILLEE_ACTIONS = [
+  { id: 'eau',     icon: '💧', label: 'Boire un grand verre d’eau', tip: 'Lentement, assis. Souvent, la « faim » du soir est de la soif ou de la fatigue.' },
+  { id: 'marche',  icon: '🚶', label: '5 minutes de marche',         tip: 'Dehors ou dans l’appartement. Le corps qui bouge calme l’envie.' },
+  { id: 'respir',  icon: '🌬️', label: 'Respirer',                    tip: 'Inspire 4 s, garde 4 s, souffle 6 s. Recommence, sans te presser.' },
+  { id: 'appel',   icon: '📞', label: 'Appeler quelqu’un',           tip: 'Un ami, la famille, juste pour dire bonsoir. L’envie déteste la compagnie.' },
+];
+export const VEILLEE_MSGS = [
+  'L’envie est une vague : elle monte, elle culmine, puis elle redescend. Tu n’as qu’à la regarder passer.',
+  'Rien à prouver ici. Tu laisses juste passer dix minutes.',
+  'Tu as le droit d’avoir envie. Tu as aussi le droit d’attendre un peu.',
+  'Chaque minute qui passe, l’envie perd un peu de sa voix.',
+  'Le feu de camp crépite. Respire, tu es en sécurité.',
+  'Quoi qu’il arrive après, tu as déjà pris le temps de choisir. C’est ça, la volonté.',
+];
+export const ENERGY_LEVELS = [
+  { n: 1, icon: '🌑', label: 'Vide' },
+  { n: 2, icon: '🌘', label: 'Bas' },
+  { n: 3, icon: '🌗', label: 'Moyen' },
+  { n: 4, icon: '🌖', label: 'Bien' },
+  { n: 5, icon: '🌕', label: 'Plein d’élan' },
 ];

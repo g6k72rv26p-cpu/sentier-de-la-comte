@@ -13,10 +13,11 @@ import * as livre from './views/livre.js';
 import * as quetes from './views/quetes.js';
 import * as heros from './views/heros.js';
 import * as sacoche from './views/sacoche.js';
+import * as veillee from './views/veillee.js';
 import { challengeTitle } from './views/jour.js';
 
 const VIEWS = { jour, cahier, livre, quetes, heros, sacoche };
-const ACTIONS = Object.assign({}, ...Object.values(VIEWS).map((v) => v.actions));
+const ACTIONS = Object.assign({}, ...Object.values(VIEWS).map((v) => v.actions), veillee.actions);
 
 const initial = location.hash.slice(1);
 app.tab = VIEWS[initial] ? initial : 'jour';
@@ -63,14 +64,16 @@ function celebrate(before, after, from) {
 app.celebrateFn = celebrate;
 
 // ---------------------------------------------------------------- moments particuliers au démarrage
+const NEWS = 'Nouveautés : 🕯️ Veillée contre les envies · 🛡️ euros économisés saisis · 🌗 énergie du jour · 🌊 le Gué, ton jour de repos planifié · 🥾 plan de reprise de la course · 🌿 Conseil du dimanche · 🗺️ la carte de tes pas · 📈 courbes · 🏆 succès.';
 function startupMoments() {
   const { migrated, warning } = app.loadInfo;
   if (warning) { toast('⚠️ ' + warning); return; }
   if (migrated) {
-    const L = app.state.legacy;
+    const L = app.state.legacy, D = app.D;
+    const fromV1 = migrated.from === 1;
     showModal(`<div class="big">📜</div><h2>Nouvelle édition du Sentier</h2>
-      <p>Ta progression est intacte : niveau global ${app.D.globalLevel}${L?.nageXp ? `, et les ${L.nageXp} XP de Nage ont rejoint l’Endurance` : ''}.</p>
-      <p class="small">Nouveautés : 👣 pas du jour · 📓 Cahier d’habitudes · 📕 Livre Rouge · 📖 un chapitre par mois · 🗺️ 3 défis chaque lundi · 🌧️ bouton « Mauvais jour ».</p>`, 'Découvrir');
+      <p>Ta progression est intacte : niveau global ${D.globalLevel}, ${D.totalXp} XP, série de ${D.streak.current} j${fromV1 && L?.nageXp ? `, et les ${L.nageXp} XP de Nage ont rejoint l’Endurance` : ''}.</p>
+      <p class="small">${NEWS}</p>`, 'Découvrir');
     return;
   }
   maybeRecap();

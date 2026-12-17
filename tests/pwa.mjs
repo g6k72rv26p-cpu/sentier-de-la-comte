@@ -58,7 +58,7 @@ const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data
 const file = `${OUT}/export.json`;
 await dl.saveAs(file);
 const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-check(data.app === 'sentier-comte' && data.v === 2 && data.entries.length === 2, 'export JSON complet');
+check(data.app === 'sentier-comte' && data.v === 3 && data.entries.length === 2, 'export JSON complet');
 check(Object.values(data.journal || {}).some((p) => p.text.startsWith('Page de test')), 'le Livre Rouge est dans l’export');
 
 // Effacer puis importer
