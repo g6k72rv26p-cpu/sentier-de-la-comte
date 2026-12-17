@@ -7,6 +7,7 @@ import { app, commit, go } from '../core.js';
 import { avatarSvg } from '../avatar.js';
 import { globalXp } from './heros.js';
 import { quickRow, energyCard, fordCard, tick } from './veillee.js';
+import { adjustBanner, councilCard } from './conseil.js';
 import { ENERGY_LEVELS } from '../data.js';
 import { $, esc, pick, euro, num, bar, xpLine, DAYS, dateOf, fmtDay, openSheet, closeSheet, toast } from '../ui.js';
 import * as sfx from '../sfx.js';
@@ -17,7 +18,7 @@ const D = () => app.D;
 // ---------------------------------------------------------------- vue
 export function view() {
   const d = D();
-  const top = memoryCard() + painCard();
+  const top = adjustBanner() + councilCard() + memoryCard() + painCard();
   if (d.badDay && !app.ui.showFull) return top + badDayView() + quickRow();
   if (d.gentle && !app.ui.showFull) return top + gentleView() + quickRow();
   return top + (d.energy === null ? energyCard() : '') + fullView();

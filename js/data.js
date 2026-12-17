@@ -65,6 +65,7 @@ export const ACTIVITIES = [
   { id: 'pas',         skill: 'endurance', label: 'Pas du jour',            synthetic: true },
   { id: 'habit',       skill: 'volonte',   label: 'Case du cahier',         synthetic: true },
   { id: 'livre',       skill: 'sagesse',   label: 'Page du Livre Rouge',    synthetic: true },
+  { id: 'conseil',     skill: 'sagesse',   label: 'Conseil d’Elrond',       synthetic: true },
   { id: 'gue',         skill: 'repos',     label: 'Jour du Gué (repos planifié)', synthetic: true, validates: true },
   { id: 'defi',        skill: 'volonte',   label: 'Défi de la semaine',     synthetic: true, capExempt: true },
   { id: 'chapitre',    skill: 'volonte',   label: 'Quête de chapitre',      synthetic: true, capExempt: true },
@@ -179,4 +180,14 @@ export const ENERGY_LEVELS = [
   { n: 3, icon: '🌗', label: 'Moyen' },
   { n: 4, icon: '🌖', label: 'Bien' },
   { n: 5, icon: '🌕', label: 'Plein d’élan' },
+];
+
+// Conseil d'Elrond : suggestions d'ajustement (un seul à choisir)
+export const ADJUST_IDEAS = [
+  'Me coucher avant {bedtime}',
+  'Préparer un repas d’avance le dimanche',
+  'Marcher 10 min après le déjeuner',
+  'Garder un fruit à portée de main le soir',
+  'Couper les notifications de livraison',
+  'Écrire trois lignes dans le Livre Rouge avant de dormir',
 ];

@@ -6,6 +6,7 @@ import { addDays, ACT, activityStatus, weekStats, CHALLENGE } from '../engine.js
 import { app, commit } from '../core.js';
 import { esc, euro, num, bar, fmtDay, fmtLong, dateOf, openSheet, showModal, sparkles } from '../ui.js';
 import { challengeTitle } from './jour.js';
+import { councilDue } from './conseil.js';
 import * as sfx from '../sfx.js';
 
 const goalTxt = (x) => (x.q?.goal || x.ch?.goal).type === 'manual' ? '' : `${x.progress}/${x.n}`;
@@ -100,6 +101,7 @@ export function recapHtml(wk) {
       <div><b>${st.bestDay ? shortDay(st.bestDay) : '–'}</b><span>meilleur jour</span></div>
     </div>
     <p class="small">${done ? 'Chaque défi relevé est une pierre posée sur ton chemin.' : 'Aucun reproche : la semaine prochaine apporte trois nouvelles chances.'}</p>
+    ${councilDue() === wk ? `<button class="btn green" data-action="council" data-wk="${wk}">🌿 Tenir le Conseil d’Elrond (2 min)</button>` : ''}
   </div>`;
 }
 export function showRecap(wk) {

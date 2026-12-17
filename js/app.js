@@ -14,10 +14,11 @@ import * as quetes from './views/quetes.js';
 import * as heros from './views/heros.js';
 import * as sacoche from './views/sacoche.js';
 import * as veillee from './views/veillee.js';
+import * as conseil from './views/conseil.js';
 import { challengeTitle } from './views/jour.js';
 
 const VIEWS = { jour, cahier, livre, quetes, heros, sacoche };
-const ACTIONS = Object.assign({}, ...Object.values(VIEWS).map((v) => v.actions), veillee.actions);
+const ACTIONS = Object.assign({}, ...Object.values(VIEWS).map((v) => v.actions), veillee.actions, conseil.actions);
 
 const initial = location.hash.slice(1);
 app.tab = VIEWS[initial] ? initial : 'jour';

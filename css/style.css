@@ -438,3 +438,19 @@ h3.small { margin: 10px 0 0; font-size: 14px; }
 .warmup.rest { background: rgba(75,74,122,.12); border-left-color: #4b4a7a; }
 .medical { border-top: 1px dashed var(--edge); padding-top: 8px; margin-top: 10px; }
 .pain-card { border-color: #8a3324; }
+
+/* ---------- v3 : Conseil d'Elrond ---------- */
+.card.adjust { display: flex; gap: 10px; align-items: center; border-color: #3d6b3a; background: linear-gradient(#eef3e3, #e3ebd3); padding: 10px 14px; }
+.card.adjust .leaf { font-size: 26px; }
+.card.adjust b { font-size: 17px; }
+.council-card { border-color: #3d6b3a; }
+.council textarea, .council input[name=v] { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; color: var(--ink); padding: 10px 12px; border-radius: 12px; border: 1px solid var(--edge); background: #fffaf0; margin: 8px 0 10px; }
+.council textarea { resize: vertical; min-height: 110px; }
+.ideas { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.ideas .chip { border: 1px solid var(--edge); font: inherit; font-size: 14px; cursor: pointer; }
+.quote { font-size: 19px; font-style: italic; font-weight: 700; }
+.councils { list-style: none; padding: 0; margin: 0; }
+.councils li { border-top: 1px dashed rgba(107,85,58,.3); padding: 8px 0; }
+.councils summary { cursor: pointer; display: flex; flex-direction: column; }
+.councils summary span { font-style: italic; color: var(--ink-soft); }
+.councils p { margin: 6px 0; }

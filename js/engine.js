@@ -1,6 +1,6 @@
 // Moteur de jeu v2 : fonctions pures, sans DOM. Tout l'état « dérivé »
 // (niveaux, séries, quêtes, défis, chapitres) est recalculé depuis les données brutes.
-import { RULES, STEPS, HABITS, JOURNAL, WEEKLY, CHAPTERS_CFG, GENTLE, DEFAULTS, GUE, COURSE, xpForLevel } from './config.js';
+import { RULES, STEPS, HABITS, JOURNAL, WEEKLY, CHAPTERS_CFG, GENTLE, DEFAULTS, GUE, COURSE, ELROND, xpForLevel } from './config.js';
 import { ACTIVITIES, QUESTS, SKILLS, RANKS, GEAR, DEFAULT_HABITS } from './data.js';
 import { CHAPTERS, CHALLENGES } from './chapters.js';
 
@@ -89,6 +89,7 @@ export function newState(today = dayKey()) {
     badDays: {},                   // day -> true
     energy: {},                    // day -> 1..5 (0 = passé)
     fords: {},                     // day -> {plannedOn, ts}  (Le Gué)
+    councils: {},                  // lundi de la semaine -> {day, ts, worked, stuck, adjust, stats}
     veillee: null,                 // compte à rebours en cours {start, action, day}
     course: { backs: [], restUntil: null }, // reprise de la course : retours en arrière, pause repos
     memorySeen: '',                // AAAA-MM du dernier « il y a un mois »
@@ -106,7 +107,7 @@ export function validateState(s) {
   for (const e of s.entries) {
     if (!e || typeof e.day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(e.day) || !ACT[e.act]) return 'Une entrée du journal est invalide.';
   }
-  for (const k of ['steps', 'habitChecks', 'sleep', 'journal', 'bilans', 'energy', 'fords']) if (s[k] !== undefined && !isObj(s[k])) return `Section « ${k} » invalide.`;
+  for (const k of ['steps', 'habitChecks', 'sleep', 'journal', 'bilans', 'energy', 'fords', 'councils']) if (s[k] !== undefined && !isObj(s[k])) return `Section « ${k} » invalide.`;
   if (s.habits !== undefined && !Array.isArray(s.habits)) return 'Liste d’habitudes invalide.';
   return null;
 }
@@ -114,7 +115,7 @@ export function validateState(s) {
 export function normalizeState(s) {
   const base = newState(s.createdAt || dayKey());
   const out = { ...base, ...s, v: SCHEMA };
-  for (const k of ['bilans', 'steps', 'habitChecks', 'sleep', 'journal', 'weeks', 'manualDone', 'recapSeen', 'badDays', 'energy', 'fords']) out[k] = isObj(s[k]) ? s[k] : {};
+  for (const k of ['bilans', 'steps', 'habitChecks', 'sleep', 'journal', 'weeks', 'manualDone', 'recapSeen', 'badDays', 'energy', 'fords', 'councils']) out[k] = isObj(s[k]) ? s[k] : {};
   out.habits = Array.isArray(s.habits) ? s.habits : base.habits;
   out.v2Since = s.v2Since || out.createdAt;
   out.v3Since = s.v3Since || (s.v >= 3 ? out.createdAt : dayKey()); // passage en v3 : aujourd'hui
@@ -156,6 +157,10 @@ function buildEvents(state, today) {
   for (const [day, p] of Object.entries(state.journal)) {
     if (day > today || !journalCounts(p) || p.createdOn !== day) continue;
     ev.push({ id: 'livre:' + day, day, ts: p.ts || 0, act: 'livre', skill: 'sagesse', xp: JOURNAL.xp, perDay: 1 });
+  }
+  for (const [wk, c] of Object.entries(state.councils || {})) {
+    if (!c || !c.day || c.day > today) continue;
+    ev.push({ id: 'conseil:' + wk, day: c.day, ts: c.ts || 0, act: 'conseil', skill: 'sagesse', xp: ELROND.xp, perDay: 1 });
   }
   for (const day of validFords(state)) {
     if (day > today) continue;
@@ -408,6 +413,7 @@ export function compute(state, today = dayKey()) {
     todayBonus: days[today]?.bonus || 0,
     memory, gentle, missed,
     energy: state.energy[today] ?? null,
+    adjust: currentAdjust(state, today),
     cravings: entries.filter((e) => e.act === 'veillee' || e.act === 'envie').length,
     ford: fordStatus(state, today),
     badDay: !!state.badDays[today],
@@ -446,20 +452,42 @@ export function courseProgress(state, entries, today) {
   return { stage, total: stages.length, complete: stage >= stages.length, progress, needs, stageDays, pending, lastPain, restUntil };
 }
 
-// Statistiques d'une semaine (récap du dimanche)
+// Conseil d'Elrond : l'ajustement choisi reste affiché ELROND.showDays jours
+export function currentAdjust(state, today) {
+  let best = null;
+  for (const [wk, c] of Object.entries(state.councils || {})) {
+    if (!c?.adjust?.trim() || !c.day || c.day > today) continue;
+    const ago = daysBetween(c.day, today);
+    if (ago <= ELROND.showDays && (!best || c.day > best.day)) best = { wk, day: c.day, text: c.adjust.trim() };
+  }
+  return best;
+}
+
+// Statistiques d'une semaine (récap du dimanche, Conseil d'Elrond)
 export function weekStats(state, D, wk) {
   const w = D.weekly.find((x) => x.wk === wk);
-  let xp = 0, valid = 0, steps = 0, pages = 0, euros = 0, bestDay = null, bestXp = -1;
+  let xp = 0, valid = 0, steps = 0, stepDays = 0, pages = 0, euros = 0, bestDay = null, bestXp = -1;
+  let checks = 0, possible = 0, sleepMin = 0, sleepN = 0, energy = 0, energyN = 0;
+  const habits = state.habits.filter((h) => !h.archived);
   for (let i = 0; i < 7; i++) {
     const d = addDays(wk, i);
     const day = D.days[d];
     if (day) { const t = day.xp + day.bonus; xp += t; if (t > bestXp && t > 0) { bestXp = t; bestDay = d; } }
     if (D.validated.has(d)) valid++;
-    steps += Number(state.steps[d]?.n) || 0;
+    const n = Number(state.steps[d]?.n) || 0;
+    steps += n; if (n) stepDays++;
     if (journalCounts(state.journal[d])) pages++;
+    if (d <= D.today) { possible += habits.length; checks += habits.filter((h) => state.habitChecks[d]?.[h.id]).length; }
+    const sl = state.sleep[d];
+    const dur = sl?.dur || (sl?.bed && sl?.wake ? sleepDuration(sl.bed, sl.wake) : null);
+    if (dur) { sleepMin += dur; sleepN++; }
+    if (state.energy?.[d] > 0) { energy += state.energy[d]; energyN++; }
     euros += state.entries.filter((e) => e.day === d).reduce((s, e) => s + (Number(e.euros) || 0), 0);
   }
-  return { wk, w, xp, valid, steps, pages, euros, bestDay, bestXp };
+  return { wk, w, xp, valid, steps, pages, euros, bestDay, bestXp,
+    avgSteps: stepDays ? Math.round(steps / stepDays) : null, stepDays,
+    checks, possible, avgSleep: sleepN ? Math.round(sleepMin / sleepN) : null, sleepN,
+    avgEnergy: energyN ? Math.round((energy / energyN) * 10) / 10 : null };
 }
 
 // ---------- Disponibilité d'une activité dans le journal rapide ----------

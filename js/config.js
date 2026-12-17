@@ -103,6 +103,13 @@ export const COURSE = {
   bootsAtStage: 4,              // Bottes de coureur : à l'entrée dans l'étape « Courir 15 min »
 };
 
+// ---------- Conseil d'Elrond (bilan du dimanche) ----------
+export const ELROND = {
+  fromHour: 17,            // le dimanche à partir de 17 h (et encore le lundi si oublié)
+  xp: 5,                   // petite XP de Sagesse (dans les plafonds)
+  showDays: 7,             // l'ajustement s'affiche en haut de l'écran Jour pendant 7 jours
+};
+
 // ---------- Réglages par défaut ----------
 export const DEFAULTS = {
   avgOrder: 20,            // € d'une commande Uber Eats moyenne

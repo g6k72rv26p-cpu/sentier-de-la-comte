@@ -3,6 +3,7 @@ import { JOURNAL } from '../config.js';
 import { addDays, journalCounts } from '../engine.js';
 import { app, commit, saveQuiet } from '../core.js';
 import { $, esc, fmtLong, fmtDay, fmtMonth, toast } from '../ui.js';
+import { councilHistory } from './conseil.js';
 
 const PROMPTS = ['Ce qui m’est arrivé :', 'Ce que j’ai ressenti :', 'Ce qui compte :', 'Une petite victoire :'];
 let timer = null;
@@ -51,7 +52,8 @@ export function view() {
   <section class="card">
     <h2>📜 Pages du Livre <small>· ${pages.length} page${pages.length > 1 ? 's' : ''}</small></h2>
     ${pages.length ? `<ul class="history">${history.join('')}</ul>` : '<p class="small muted">Ton livre est encore vierge. La première page est toujours la plus belle.</p>'}
-  </section>`;
+  </section>
+  ${councilHistory()}`;
 }
 
 function status(page) {

@@ -340,3 +340,25 @@ test('v3 · reprise de la course : les séances d’avant la mise à jour compte
   assert.equal(d.quests.course.stage, 2);
   assert.equal(d.quests.course.pending, null);
 });
+
+test('v3 · Conseil d’Elrond : récap chiffré, ajustement affiché 7 jours, historique', () => {
+  const s = fresh();
+  s.habits = [{ id: 'h1', name: 'Eau', skill: 'festin' }];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(D0, i);
+    log(s, d, 'marche10');
+    if (i < 4) s.steps[d] = { n: 5000 + i * 1000, ts: 1 };
+    if (i % 2 === 0) s.habitChecks[d] = { h1: 1 };
+    if (i < 2) s.sleep[d] = { bed: '23:00', wake: '07:00', dur: 480, q: 4 };
+  }
+  const sun = addDays(D0, 6);
+  const st = weekStats(s, compute(s, sun), D0);
+  assert.equal(st.avgSteps, 6500);
+  assert.equal(st.checks, 4); assert.equal(st.possible, 7);
+  assert.equal(st.avgSleep, 480);
+  s.councils[D0] = { day: sun, ts: 1, worked: 'Les marches', stuck: 'Le soir', adjust: 'Me coucher avant 23h' };
+  let d = compute(s, sun);
+  assert.equal(d.days[sun].bySkill.sagesse, 5, '+5 XP Sagesse');
+  assert.equal(compute(s, addDays(sun, 7)).adjust.text, 'Me coucher avant 23h');
+  assert.equal(compute(s, addDays(sun, 8)).adjust, null, 'plus affiché après 7 jours');
+});

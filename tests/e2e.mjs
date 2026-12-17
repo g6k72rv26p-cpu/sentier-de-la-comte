@@ -436,6 +436,61 @@ if (ONLY.includes('v3-3')) {
   check(await page.locator('.pain-card').count() === 0, 'réponse enregistrée');
 }
 
+// ================================================================ v3 · ÉTAPE 6 (Conseil d'Elrond)
+if (ONLY.includes('v3-6')) {
+  console.log('\n— v3 étape 6 : Conseil d’Elrond');
+  // Un dimanche à 18 h
+  const sunday = new Date(); sunday.setDate(sunday.getDate() + ((7 - sunday.getDay()) % 7)); sunday.setHours(18, 0, 0, 0);
+  await page.clock.setFixedTime(sunday);
+  await fresh('jour');
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('sentier-comte-v1'));
+    const t = window.__sentier.derived.today;
+    const back = (n) => { const [y, m, d] = t.split('-').map(Number); const x = new Date(y, m - 1, d - n, 12); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    s.createdAt = back(10); s.recapSeen = {};
+    for (let i = 0; i < 7; i++) { const d = back(i); s.entries.push({ id: 'c' + i, ts: i, day: d, act: 'marche15', src: 'quick' }); s.steps[d] = { n: 6000 + i * 200, ts: 1 }; s.habitChecks[d] = { h_eau: 1 }; s.sleep[d] = { bed: '23:30', wake: '07:00', dur: 450, q: 3 }; s.energy[d] = 3; }
+    localStorage.setItem('sentier-comte-v1', JSON.stringify(s));
+  });
+  await page.reload(); await page.waitForSelector('#view > *'); await settle();
+  check(await page.locator('#modal:not([hidden]) [data-action="council"]').count() === 1, 'le récap du dimanche invite au Conseil');
+  await closeModal();
+  check(await page.locator('.council-card').count() === 1, 'dimanche soir : le Conseil d’Elrond est proposé');
+  await page.click('.council-card'); await settle();
+  const recap = await page.locator('#sheetBody .recap-grid').innerText();
+  check(/XP gagnée/.test(recap) && /pas en moyenne/.test(recap) && /cases du Cahier/.test(recap) && /sommeil en moyenne/.test(recap), 'récap chiffré : XP, pas moyens, habitudes, sommeil moyen');
+  check(/6\s?600/.test(recap) && /7h30/.test(recap), 'moyennes justes (6 600 pas, 7h30)');
+  await shot('v3-6-a-recap');
+  await page.click('[data-action="council-next"]');
+  await page.fill('#sheetBody textarea', 'Les marches du matin, même sous la pluie.');
+  await page.click('#sheetBody [type=submit]:not([name])');
+  await page.fill('#sheetBody textarea', 'Le vendredi soir, fatigue et envie de commander.');
+  await page.click('#sheetBody [type=submit]:not([name])');
+  check(await page.locator('#sheetBody .ideas .chip').count() >= 4, 'idées d’ajustement proposées');
+  await page.locator('#sheetBody .ideas .chip').nth(1).click();
+  await shot('v3-6-b-ajustement');
+  await page.click('#sheetBody [type=submit]'); await settle();
+  const st = await S();
+  const c = Object.values(st.councils)[0];
+  check(c && c.worked.startsWith('Les marches') && c.stuck.startsWith('Le vendredi') && /repas/.test(c.adjust), 'les trois réponses sont enregistrées');
+  await page.click('#sheetBody [data-action="close-sheet"]'); await settle();
+  check(await page.locator('.card.adjust', { hasText: c.adjust }).count() === 1, 'l’ajustement s’affiche en haut de l’écran Jour');
+  check(await page.locator('.council-card').count() === 0, 'Conseil tenu une seule fois');
+  await shot('v3-6-c-jour');
+  // 6 jours plus tard : toujours affiché ; 8 jours plus tard : plus là
+  await page.clock.setFixedTime(new Date(sunday.getTime() + 6 * 864e5));
+  await page.reload(); await page.waitForSelector('#view > *'); await settle(); await closeModal();
+  check(await page.locator('.card.adjust').count() === 1, 'toujours affiché 6 jours après');
+  await page.click('[data-tab="livre"]'); await settle();
+  check(await page.locator('.councils li', { hasText: c.adjust }).count() === 1, 'historique des Conseils conservé (Livre Rouge)');
+  await page.locator('.councils summary').first().click();
+  await page.locator('.councils').screenshot({ path: `${OUT}/v3-6-d-historique.png` });
+  await page.clock.setFixedTime(new Date(sunday.getTime() + 8 * 864e5));
+  await page.reload(); await page.waitForSelector('#view > *'); await settle(); await closeModal();
+  await page.click('[data-tab="jour"]'); await settle();
+  check(await page.locator('.card.adjust').count() === 0, 'plus affiché après 7 jours');
+  await page.clock.setFixedTime(new Date());
+}
+
 await browser.close();
 console.log(`\n${ok} vérifications OK, ${errors.length} problème(s)`);
 if (errors.length) { console.log(errors.join('\n')); process.exit(1); }
